@@ -1,22 +1,22 @@
 // Главный файл: путь пользователя от первого экрана до полного отчёта.
 
-import { T } from './i18n/index.js?v=ee02724-mx0tw6rn';
-import { CONFIG } from './config.js?v=ee02724-mx0tw6rn';
-import { money, PRICE, CUR, fmtDate, } from './locale.js?v=ee02724-mx0tw6rn';
-import { LANG, LOCALES } from './i18n/index.js?v=ee02724-mx0tw6rn';
-import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=ee02724-mx0tw6rn';
-import { detectEnv } from './env.js?v=ee02724-mx0tw6rn';
-import { prefetchPose, preloadPose } from './pose.js?v=ee02724-mx0tw6rn';
-import { unlockAudio } from './audio.js?v=ee02724-mx0tw6rn';
-import { startStage, startFallback, toast, prefetchVideos } from './stage.js?v=ee02724-mx0tw6rn';
-import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=ee02724-mx0tw6rn';
-import { payment, newOrderId, loadPaddle } from './payment.js?v=ee02724-mx0tw6rn';
-import { ART } from './art.js?v=ee02724-mx0tw6rn';
-import { initDebug } from './debug.js?v=ee02724-mx0tw6rn';
-import { initConsent, sendLead } from './analytics.js?v=ee02724-mx0tw6rn';
-import * as subapi from './subapi.js?v=ee02724-mx0tw6rn';
-import { drawShareCard } from './sharecard.js?v=ee02724-mx0tw6rn';
-import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=ee02724-mx0tw6rn';
+import { T } from './i18n/index.js?v=d1f0519-mx0unwup';
+import { CONFIG } from './config.js?v=d1f0519-mx0unwup';
+import { money, PRICE, CUR, fmtDate, } from './locale.js?v=d1f0519-mx0unwup';
+import { LANG, LOCALES } from './i18n/index.js?v=d1f0519-mx0unwup';
+import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=d1f0519-mx0unwup';
+import { detectEnv } from './env.js?v=d1f0519-mx0unwup';
+import { prefetchPose, preloadPose } from './pose.js?v=d1f0519-mx0unwup';
+import { unlockAudio } from './audio.js?v=d1f0519-mx0unwup';
+import { startStage, startFallback, toast, prefetchVideos } from './stage.js?v=d1f0519-mx0unwup';
+import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=d1f0519-mx0unwup';
+import { payment, newOrderId, loadPaddle } from './payment.js?v=d1f0519-mx0unwup';
+import { ART } from './art.js?v=d1f0519-mx0unwup';
+import { initDebug } from './debug.js?v=d1f0519-mx0unwup';
+import { initConsent, sendLead } from './analytics.js?v=d1f0519-mx0unwup';
+import * as subapi from './subapi.js?v=d1f0519-mx0unwup';
+import { drawShareCard } from './sharecard.js?v=d1f0519-mx0unwup';
+import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=d1f0519-mx0unwup';
 
 const env = detectEnv();
 const app = document.getElementById('app');
