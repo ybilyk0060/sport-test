@@ -17,8 +17,8 @@ export const consentRegion = (() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
     if (!tz) return true;
     if (tz.startsWith('Europe/')) return true;
-    if (['Atlantic/Reykjavik', 'Atlantic/Canary', 'Atlantic/Madeira', 'Atlantic/Azores', 'Atlantic/Faroe', 'Arctic/Longyearbyen'].includes(tz)) return true;
-    return T.meta.lang === 'de';
+    if (['Atlantic/Reykjavik', 'Atlantic/Canary', 'Atlantic/Madeira', 'Atlantic/Azores', 'Atlantic/Faroe', 'Arctic/Longyearbyen', 'Asia/Nicosia', 'Asia/Famagusta'].includes(tz)) return true;
+    return ['de', 'fr'].includes(T.meta.lang);
   } catch { return true; }
 })();
 if (!consent && !consentRegion) consent = 'all';
@@ -68,7 +68,7 @@ function loadPosthog(key, host, full) {
     session_recording: { maskAllInputs: true, blockClass: 'ph-no-capture', blockSelector: 'video, canvas, .stage', maskCapturedNetworkRequestFn: (r) => ({ ...r, name: stripUrl(r.name) }) },
   } : {
     // Без согласия: без cookie и localStorage, без записей сессий (нужен «Cookieless server hash mode» в настройках проекта PostHog)
-    ...base, cookieless_mode: 'always', persistence: 'memory', disable_session_recording: true,
+    ...base, enable_heatmaps: false, cookieless_mode: 'always', persistence: 'memory', disable_session_recording: true,
   });
   window.posthog.register({ app: 'sport-test', lang: T.meta.lang, consent: full ? 'all' : (consent || 'none') });
 }
@@ -98,7 +98,8 @@ try {
     const ad = { ts: Date.now() };
     for (const k of ['fbclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) if (q.get(k)) ad[k] = q.get(k).slice(0, 200);
     try { sessionStorage.setItem(AD, JSON.stringify(ad)); } catch { /* нет */ }
-    try { localStorage.setItem(AD, JSON.stringify(ad)); } catch { /* нет */ }
+    // В регионах с баннером метки рекламы до согласия живут только в рамках вкладки
+    if (!consentRegion || consent === 'all') { try { localStorage.setItem(AD, JSON.stringify(ad)); } catch { /* нет */ } }
   }
 } catch { /* нет доступа */ }
 const cookie = (n) => { try { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch { return ''; } };
