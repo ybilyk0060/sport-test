@@ -1,8 +1,8 @@
 // Распознавание позы в браузере: @mediapipe/tasks-vision, Pose Landmarker (lite).
 // Модель и wasm лежат на нашем адресе (vendor/mediapipe). Кадры обрабатываются на устройстве и никуда не уходят.
 
-import { createPersonLock } from './personlock.js?v=2d68ee4-mx0m15ly';
-import { CONFIG } from './config.js?v=2d68ee4-mx0m15ly';
+import { createPersonLock } from './personlock.js?v=333a41b-mx0r75s5';
+import { CONFIG } from './config.js?v=333a41b-mx0r75s5';
 
 export const poseStatus = { state: 'idle', delegate: null, error: null, loadMs: null, fps: 0, frames: 0 };
 let landmarker = null;
