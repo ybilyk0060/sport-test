@@ -11,6 +11,7 @@ import { initConsent, sendLead, screenView } from '../analytics.js?v=333a41b-mx0
 import * as subapi from '../subapi.js?v=333a41b-mx0r75s5';
 import { UI } from './texts.js?v=333a41b-mx0r75s5';
 import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=333a41b-mx0r75s5';
+import { X } from './extra.js?v=333a41b-mx0r75s5';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -33,6 +34,7 @@ function pickLang() {
 }
 const LANG = pickLang();
 const T = UI[LANG];
+const XT = X[LANG];
 const loadData = () => (LANG === 'de' ? import('./data-de.js?v=333a41b-mx0r75s5') : LANG === 'fr' ? import('./data-fr.js?v=333a41b-mx0r75s5') : LANG === 'ru' ? import('./data-ru.js?v=333a41b-mx0r75s5') : import('./data-en.js?v=333a41b-mx0r75s5')).then((m) => m.default);
 let D = null;
 
@@ -179,6 +181,13 @@ function needWithdrawal() {
 }
 
 const bar = (k, p, locked = false) => `<div class="mbar${locked ? ' locked' : ''}"><span>${esc(typeName(k))}</span><i><b style="width:${locked ? 30 : Math.max(6, p)}%"></b></i><em>${locked ? '🔒' : ''}</em></div>`;
+// Полный отчёт: у каждой из 8 областей уровень словами (без нулей и процентов) и одна строка о ней; у тихих областей подсказка, как её разбудить
+const level = (r, k) => { const i = r.order.indexOf(k), p = r.percent[k]; return i === 0 ? 0 : p >= 45 || i === 1 ? 1 : p >= 20 ? 2 : 3; };
+const area = (r, k) => { const lv = level(r, k); return `<div class="area"><div class="mbar"><span>${ICON[k]} ${esc(typeName(k))}</span><i><b style="width:${Math.max(12, r.percent[k])}%"></b></i></div><p class="small"><b>${esc(XT.levels[lv])}.</b> ${esc(D.types[k].tagline)}.${lv >= 2 ? ` <span class="muted">${esc(XT.wakeLabel)}${LANG === 'fr' ? '\u00a0' : ''}: ${esc(XT.wake[k])}</span>` : ''}</p></div>`; };
+// Заметки о характере: только по шкалам, где ответ заметно выше или ниже середины
+const temperNotes = () => Object.keys(XT.temper).map((k) => { const v = Number(st.sliders[k]); return v >= 4 ? XT.temper[k].hi : v >= 1 && v <= 2 ? XT.temper[k].lo : ''; }).filter(Boolean);
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const actList = (text) => `<ul class="points">${text.split(/,\s+/).map((a) => `<li>${esc(cap(a.trim()))}</li>`).join('')}</ul>`;
 // Две верхние шкалы разделяет не больше одного ответа: показываем их как равные, а не «главную» и «вторую»
 const blend = (r) => !!(r.points && r.points[r.primary] - r.points[r.secondary] <= 2);
 function typeCard(r) {
@@ -195,13 +204,19 @@ function result_(note = '') {
   offerDeadline(true);
   const P = T.pay, on = discountOn(), first = firstPrice(), d = offerDeadline();
   const renewAt = Date.now() + SUB.periodDays * DAY;
+  const xr = D.report[r.primary], ageR = st.intro.age || '6-8';
   screen(`${typeCard(r)}
     <p class="lead ph-no-capture">${esc(fill(D.report[r.primary].about))}</p>
     <h2 class="sec-title">${esc(T.result.top)}</h2>
     <div class="mbars ph-no-capture">${r.order.slice(0, 3).map((k) => bar(k, r.percent[k])).join('')}</div>
     <div class="type-chips locked-chips ph-no-capture">${r.order.slice(3).map((k) => `<span>🔒 ${esc(typeName(k))}</span>`).join('')}</div>
-    <div class="paywall" id="paywall"><h2>${esc(P.title)}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
-    <ul class="points checks-list">${T.result.locked.filter((_, i) => [0, 1, 4, 5].includes(i)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="paywall" id="paywall"><h2>${esc(XT.payTitle(typeName(r.primary)))}</h2><p class="muted">${esc(XT.paySub)}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
+    <ul class="points checks-list">${[...(XT.goalBullet[st.goal] ? [XT.goalBullet[st.goal](typeName(r.primary))] : []), ...T.result.locked.filter((_, i) => [0, 1, 4, 5].includes(i))].slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="preview ph-no-capture"><b class="pv-title">${esc(XT.previewTitle)}</b>
+      <p class="pv-h">${esc(T.report.strengths)}</p><ul class="points"><li>${esc(xr.strengths[0])}</li>${xr.strengths.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ul>
+      <p class="pv-h">${esc(T.report.acts(ageR))}</p><ul class="points">${xr.ages[ageR].split(/,\s+/).map((a, i) => `<li${i ? ' class="blur" aria-hidden="true"' : ''}>${esc(cap(a.trim()))}</li>`).join('')}</ul>
+      <p class="pv-h">${esc(T.report.plan)}</p><ol class="plan"><li>${esc(((xr.planAge || {})[ageR] || xr.plan)[0])}</li><li class="blur" aria-hidden="true">${esc(((xr.planAge || {})[ageR] || xr.plan)[1])}</li></ol>
+      <p class="pv-note small">🔒 ${esc(XT.previewNote)}</p></div>
     <div class="price-card${on ? '' : ' no-disc'}">${on ? `<span class="disc">${esc(P.discount(pct()))}</span><div class="timer" data-el="offer-timer">${esc(P.timer(mmss(d - Date.now())))}</div>` : `<div class="timer over">${esc(P.timerOver)}</div>`}
       <div class="pc-row"><div><b>${esc(P.firstLabel(SUB.periodDays))}</b></div>
       <div class="pc-price">${on ? `<s>${esc(money(PRICE.regular))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
@@ -214,7 +229,9 @@ function result_(note = '') {
     ${legalLinks()}</div>
     <button class="link center" data-act="share">${esc(T.result.share)}</button>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
-    <button class="link center" data-act="again">${esc(T.result.again)}</button>`, {
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>
+    <div class="sticky-pay" data-el="sticky"><span><b>${esc(XT.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(XT.stickyBtn)}</button></div>`, {
+    toprice: () => { track('sticky_click'); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     pay: (btn) => {
       const emailEl = app.querySelector('[data-el=email]');
       const email = emailEl.value.trim();
@@ -238,6 +255,12 @@ function result_(note = '') {
   if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   // Цена ниже первого экрана: отдельно считаем тех, кто до неё долистал
   const pc = app.querySelector('.price-card');
+  // Закреплённая плашка с ценой видна, пока блок цены не на экране
+  const sticky = app.querySelector('[data-el=sticky]');
+  if (pc && sticky && 'IntersectionObserver' in window) {
+    const io2 = new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 });
+    io2.observe(pc);
+  }
   if (pc && !st.priceSeen && 'IntersectionObserver' in window) {
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } } }, { threshold: 0.5 });
     io.observe(pc);
@@ -246,6 +269,7 @@ function result_(note = '') {
     const left = d - Date.now();
     const el = app.querySelector('[data-el=offer-timer]');
     if (el) el.textContent = P.timer(mmss(left));
+    const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
     if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') result_(); }
   }, 1000);
   if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR }); set({ shown: true }); }
@@ -334,15 +358,17 @@ function report() {
   const x2 = D.report[r.secondary];
   screen(`<span class="badge">${esc(R.badge)}</span><div class="ph-no-capture rep-body">${typeCard(r)}
     <p class="lead">${esc(fill(x.about))}</p>
+    ${XT.goalBox[st.goal] ? `<p class="box goal-box">${esc(XT.goalBox[st.goal])}</p>` : ''}
     <div class="box daily-cta"><b>${esc(R.daily)}</b><span class="small muted">${esc(R.dailyLead)}</span><button class="btn" data-act="daily">${esc(R.dailyCta)}</button></div>
-    ${sec(R.scales, `<div class="mbars">${r.order.map((k) => bar(k, r.percent[k])).join('')}</div>`)}
+    ${sec(R.scales, `<div class="areas">${r.order.map((k) => area(r, k)).join('')}</div>`)}
     ${sec(R.hooks, `<p>${esc(x.hooks)}</p>`)}
     ${sec(R.strengths, `<ul class="points">${x.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`)}
     ${sec(R.grow, `<p>${esc(x.grow)}</p>`)}
     ${sec(R.say, `<div class="says">${((x.sayAge || {})[age] || x.say).map((s) => `<p>${esc(s)}</p>`).join('')}</div>`)}
-    ${sec(R.acts(age), `<p>${esc(x.ages[age].charAt(0).toUpperCase() + x.ages[age].slice(1))}</p>`)}
+    ${sec(R.acts(age), `${actList(x.ages[age])}${x2 ? `<p class="small muted">${esc(XT.alsoFrom(typeName(r.secondary)))}</p>${actList(x2.ages[age])}` : ''}`)}
+    ${sec(XT.temperTitle, (() => { const n = temperNotes(); return n.length ? `<ul class="points">${n.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p>${esc(XT.temperNone)}</p>`; })())}
     <details class="fold"><summary>${esc(R.plan)}</summary><ol class="plan">${((x.planAge || {})[age] || x.plan).map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-    ${x2 ? fold(`${ICON[r.secondary]} ${typeName(r.secondary)}`, `<p>${esc(fill(x2.about))}</p><ul class="points">${x2.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p><b>${esc(R.acts(age))}:</b> ${esc(x2.ages[age])}</p>`) : ''}</div>
+    ${x2 ? fold(`${ICON[r.secondary]} ${typeName(r.secondary)}`, `<p>${esc(fill(x2.about))}</p><ul class="points">${x2.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`) : ''}</div>
     <div class="box duo-cta"><b>${esc(R.duo)}</b><span class="small muted">${esc(R.duoLead)}</span><a class="btn line" href="duo.html">${esc(R.duoCta)}</a></div>
     ${CONFIG.appAccess === 'soon' ? `<p class="box small">${esc(R.appsSoon)}</p>` : ''}
     <p class="fine">${esc(D.disclaimer)}</p>

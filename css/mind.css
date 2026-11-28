@@ -122,3 +122,22 @@ html:has(body.t-mind) { background: #f5f2ff; }
 .type-grid .s-leader { background: linear-gradient(135deg, #fff3c9, #ffe1d6); }
 .type-grid .s-helper { background: linear-gradient(135deg, #ffe3e3, #fff1d6); }
 .type-grid .s-mover { background: linear-gradient(135deg, #dcf7ef, #e6f3d2); }
+
+/* Экран цены: фрагмент отчёта и закреплённая плашка с ценой (28.11) */
+.preview { background: var(--card); border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--line); padding: 16px; display: grid; gap: 8px; }
+.preview .pv-title { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-size: 19px; }
+.preview .pv-h { font-weight: 700; font-size: 14px; color: var(--muted); margin-top: 6px; }
+.preview .blur { filter: blur(5px); user-select: none; pointer-events: none; opacity: .75; }
+.preview .pv-note { text-align: center; color: var(--muted); margin-top: 4px; }
+.preview ol.plan li { box-shadow: none; background: var(--bg); }
+.sticky-pay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -6px 24px rgba(30, 26, 58, .14); transform: translateY(110%); transition: transform .25s ease; }
+.sticky-pay.on { transform: none; }
+.sticky-pay span { display: grid; font-size: 15px; }
+.sticky-pay small { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sticky-pay .btn { width: auto; margin: 0; padding: 12px 22px; }
+body.has-consent .sticky-pay { display: none; }
+/* Отчёт: 8 областей с уровнем и подсказкой */
+.areas { display: grid; gap: 14px; }
+.area { display: grid; gap: 4px; }
+.area .mbar { grid-template-columns: minmax(120px, 42%) 1fr; }
+.goal-box { background: var(--accent-soft); box-shadow: none; }

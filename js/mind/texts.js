@@ -72,7 +72,7 @@ export const UI = {
     },
     report: {
       badge: 'Full report',
-      scales: 'All 8 scales',
+      scales: 'All 8 areas',
       hooks: 'What works and what doesn’t',
       strengths: 'Strengths',
       grow: 'Area worth supporting',
