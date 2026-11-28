@@ -2,8 +2,8 @@
 // Какие клипы есть — js/voice-map.js (генерирует tools/fetch-voice.mjs из манифеста Студії вправ).
 // Звук разблокируется первым нажатием пользователя (требование iOS).
 
-import { VOICE_FILES } from './voice-map.js?v=b17bd53-mx0m9pxl';
-import { LANG } from './i18n/index.js?v=b17bd53-mx0m9pxl';
+import { VOICE_FILES } from './voice-map.js?v=1c5ded5-mx0pf3zk';
+import { LANG } from './i18n/index.js?v=1c5ded5-mx0pf3zk';
 
 const CLIPS = VOICE_FILES[LANG] || VOICE_FILES.en;
 
