@@ -142,7 +142,10 @@ function quiz() {
   else if (id === 'goal') { title = D.goal.text; list = D.goal.options.map((o) => o.text); sel = D.goal.options.findIndex((o) => o.id === st.goal); save = (n) => set({ goal: D.goal.options[n].id }); }
   else if (id.startsWith('s:')) { const k = id.slice(2); title = D.sliders.items.find((s) => s.id === k).text; lead = T.quiz.sliderLead; list = D.sliders.labels; sel = (st.sliders[k] || 0) - 1; cls = 'scale'; save = (n) => set({ sliders: { ...st.sliders, [k]: n + 1 } }); }
   else { const q = D.questions.find((x) => x.id === id); title = q.text; list = q.options.map((o) => o.text); sel = st.answers[id]; save = (n) => set({ answers: { ...st.answers, [id]: n } }); }
-  screen(`${head}<h1 class="qtitle">${esc(title)}</h1>${lead ? `<p class="muted">${esc(lead)}</p>` : ''}${opts(list, sel, cls)}`, {
+  // Одна похвала ближе к концу анкеты (19-й шаг из 25). 56 = 8 ведущих типов × 7 вторых, это число сочетаний, а не доля детей
+  let praise = '';
+  if (i === 18) { praise = XT.praise(all.length - i); track('quiz_praise'); }
+  screen(`${head}<h1 class="qtitle">${esc(title)}</h1>${lead ? `<p class="muted">${esc(lead)}</p>` : ''}${opts(list, sel, cls)}${praise ? `<p class="praise ph-no-capture"><i aria-hidden="true">✨</i><span>${esc(praise)}</span></p>` : ''}`, {
     back,
     pick: (b) => { const box = b.parentElement; if (box.dataset.busy) return; box.dataset.busy = '1'; save(Number(b.dataset.n)); b.classList.add('sel'); setTimeout(next, 120); },
   });

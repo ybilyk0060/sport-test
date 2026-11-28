@@ -161,3 +161,12 @@ details.preview summary { font-size: 17px; padding: 14px 0; }
 .sticky-pay span { font-size: 18px; line-height: 1.2; }
 .sticky-pay small { font-size: 16px; }
 .sticky-pay .btn { padding: 15px 28px; font-size: 19px; }
+
+/* Похвала под вариантами ответа и таймер крупнее цены в нижней полосе */
+.praise { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 0; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, #fff3c9, #ffe6f0); font-size: 15px; line-height: 1.4; font-weight: 600; animation: praise-in .5s ease .25s both; }
+.praise i { font-style: normal; font-size: 20px; line-height: 1.2; }
+@keyframes praise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .praise { animation: none; } }
+.sticky-pay span { font-size: 14px; color: var(--muted); }
+.sticky-pay span b { font-weight: 600; }
+.sticky-pay small { order: -1; font-size: 26px; line-height: 1.1; }
