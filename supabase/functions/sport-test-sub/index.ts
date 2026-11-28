@@ -17,7 +17,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const MODE = Deno.env.get("WFP_MERCHANT") ? "live" : "test";
+// Тестовая активация без оплаты разрешена только при явном секрете SPORT_TEST_ALLOW_TEST=1 (на боевом проекте его нет).
+const MODE = Deno.env.get("SPORT_TEST_ALLOW_TEST") === "1" ? "test" : "live";
 // Paddle: заказы оплачиваются через вебхук sport-test-paddle; отмена/возобновление — через API Paddle (ключ PADDLE_API_KEY)
 const PADDLE_KEY = Deno.env.get("PADDLE_API_KEY") || "";
 const PADDLE_API = (Deno.env.get("PADDLE_ENV") || "sandbox") === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
