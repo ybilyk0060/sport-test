@@ -8,7 +8,8 @@ export default {
 
   landing: {
     title: 'Which sport fits your kid?',
-    promise: 'A 3-minute test in front of your phone’s camera shows your child’s strengths and 3 sports to try.',
+    must: 'Take this 3-minute test together with your child.',
+    promise: 'AI assesses their body movement mechanics in each exercise and matches 3 sports to them.',
     cta: 'Start the test',
     videoBadge: 'Video never leaves your phone',
     points: ['7 quick questions', '4–5 short exercises, about 3 minutes', 'Video stays on your phone — nothing is uploaded'],

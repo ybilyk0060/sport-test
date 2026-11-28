@@ -572,3 +572,7 @@ body.has-consent .screen { padding-bottom: 150px; }
 .btn.wait { opacity: .75; pointer-events: none; }
 .btn.wait::after { content: ""; display: inline-block; width: 16px; height: 16px; margin-left: 10px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ktspin .7s linear infinite; }
 @keyframes ktspin { to { transform: rotate(360deg); } }
+
+/* Первый экран: главное условие («вместе с ребёнком») — плашкой, чтобы не сливалось с остальным текстом */
+.must { margin: 0; padding: 7px 10px; border-radius: 10px; background: #ffe9d2; border-left: 4px solid #ff7a1a; color: #1d1b2f; font-weight: 800; font-size: 16px; line-height: 1.25; }
+.hero-vid .must { font-size: 15px; }

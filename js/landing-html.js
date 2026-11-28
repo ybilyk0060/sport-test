@@ -18,9 +18,11 @@ export function landingHtml({ T, lang, langs, linkOnly = [], heroArt = '', video
   const media = video
     ? `<video class="hero-video" src="assets/landing/hero-moves.mp4" poster="assets/landing/hero-moves.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>`
     : `<img class="hero-video" src="assets/landing/hero-moves.jpg" alt="" aria-hidden="true">`;
+  // Главное условие выделено плашкой (Юрий 28.11): тест проходят вместе с ребёнком — чтобы это прочитали до нажатия Start
+  const must = L.must ? `<p class="must">${esc(L.must)}</p>` : '';
   const hero = lang === 'en'
-    ? `<div class="hero hero-vid"><div class="hero-vwrap">${media}<span class="hv-badge">🔒 ${esc(L.videoBadge)}</span></div><div class="hv-text"><h1>${esc(L.title)}</h1><p class="promise">${esc(L.promise)}</p></div></div>`
-    : `<div class="hero"><div class="hero-art">${heroArt}</div><h1>${esc(L.title)}</h1><p class="promise">${esc(L.promise)}</p></div>`;
+    ? `<div class="hero hero-vid"><div class="hero-vwrap">${media}<span class="hv-badge">🔒 ${esc(L.videoBadge)}</span></div><div class="hv-text"><h1>${esc(L.title)}</h1>${must}<p class="promise">${esc(L.promise)}</p></div></div>`
+    : `<div class="hero"><div class="hero-art">${heroArt}</div><h1>${esc(L.title)}</h1>${must}<p class="promise">${esc(L.promise)}</p></div>`;
   return `${top}${hero}
     <!-- Кнопка сразу под обещанием (реклама 27.11: в окне Facebook её закрывал баннер cookie, на iPhone SE она была ниже края) -->
     <button class="btn" data-act="start">${esc(L.cta)}</button>

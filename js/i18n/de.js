@@ -7,7 +7,8 @@ export default {
 
   landing: {
     title: 'Welche Sportart passt zu Ihrem Kind?',
-    promise: 'Ein 3-Minuten-Test vor der Handykamera zeigt die Stärken Ihres Kindes und 3 passende Sportarten.',
+    must: 'Machen Sie den 3-Minuten-Test gemeinsam mit Ihrem Kind.',
+    promise: 'Die KI bewertet die Bewegungsmechanik bei jeder Übung und wählt danach 3 passende Sportarten aus.',
     cta: 'Test starten',
     videoBadge: 'Das Video bleibt auf Ihrem Handy',
     points: ['7 kurze Fragen', '4–5 kurze Übungen, etwa 3 Minuten', 'Das Video bleibt auf Ihrem Handy und wird nicht hochgeladen'],
