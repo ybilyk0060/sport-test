@@ -370,12 +370,14 @@ function wheelHtml() {
   }
   const done = st.wheel;
   return `<div class="wheel-box" data-el="wheelbox"><h2>${esc(BT.wheelTitle)}</h2><p class="muted small">${esc(BT.wheelSub)}</p>
-    <div class="wheel-wrap"><i class="wheel-pin" aria-hidden="true"></i><div class="wheel" data-el="wheel" style="background:conic-gradient(${stops.join(',')});${done ? `transform:rotate(${-done.a}deg);transition:none` : ''}">${labels.join('')}</div></div>
+    <div class="wheel-wrap"><i class="wheel-pin" aria-hidden="true"></i><div class="wheel${done ? '' : ' tap'}" data-el="wheel"${done ? '' : ' data-act="spin" role="button" tabindex="0"'} style="background:conic-gradient(${stops.join(',')});${done ? `transform:rotate(${-done.a}deg);transition:none` : ''}">${labels.join('')}</div></div>
     ${done ? `<p class="wheel-won"><b>${esc(BT.wheelWon(money(done.price)))}</b><br><span class="small muted">${esc(BT.wheelKeep)}</span></p>` : `<button class="btn" data-act="spin">${esc(BT.wheelBtn)}</button><p class="small muted center">${esc(BT.wheelOdds)}</p>`}</div>`;
 }
-function spin(btn) {
-  if (st.wheel || btn.disabled) return;
-  btn.disabled = true;
+let spinning = false;
+function spin() {
+  if (st.wheel || spinning) return;
+  spinning = true; setTimeout(() => { spinning = false; }, 4500);
+  const sb = app.querySelector('button[data-act=spin]'); if (sb) sb.disabled = true;
   let rnd = Math.random();
   try { const u = new Uint32Array(1); crypto.getRandomValues(u); rnd = u[0] / 4294967296; } catch { /* остаётся Math.random */ }
   const a = rnd * 360; let acc = 0, off = 0;
@@ -422,7 +424,7 @@ function resultBeta(note = '') {
       <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
       <p class="fine consent-line">${esc(once ? BT.onceFine(money(first)) : P.fine(money(first), money(PRICE.regular), SUB.periodDays))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <button class="btn" data-act="pay">${esc(once ? BT.onceCta(money(first)) : P.cta(money(first)))}</button>
-      ${BETA ? `<p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>` : ""}
+      <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
     <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
