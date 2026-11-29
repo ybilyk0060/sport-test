@@ -2,9 +2,9 @@
 // Чтобы подключить сервер: реализовать те же методы в новом адаптере и выбрать его в CONFIG.storage.
 // Сохраняем: ответы квиза, баллы, состояние подписки и выполненные тренировки, события пути. Видео и точки тела — никогда.
 
-import { CONFIG } from './config.js?v=1c5ded5-mx0pf3zk';
-import { detectEnv } from './env.js?v=1c5ded5-mx0pf3zk';
-import { send } from './analytics.js?v=1c5ded5-mx0pf3zk';
+import { CONFIG } from './config.js?v=ba8b72a-mx1jl3j5';
+import { detectEnv } from './env.js?v=ba8b72a-mx1jl3j5';
+import { send } from './analytics.js?v=ba8b72a-mx1jl3j5';
 
 const NS = 'sporttest.v1.';
 const mem = {};
