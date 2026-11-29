@@ -129,3 +129,11 @@ body.is-beta::before { content: "TEST"; position: fixed; top: 6px; left: 6px; z-
 .fv2 .ex-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 30%; border-radius: 12px; background: #fff; }
 .fv2 .ex-row figcaption { font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
 .fv2 .ex-row figure { min-width: 0; }.fv2 .ex-row figcaption { font-size: 12px; }
+/* Короткая карточка цены сразу под бесплатным профилем (Юрий 29.11) */
+.fv2 .price-mini2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
+.fv2 .price-mini2 > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.fv2 .price-mini2 small { width: 100%; color: var(--muted); font-weight: 700; font-size: 13px; }
+.fv2 .price-mini2 b { font-size: 22px; }
+.fv2 .price-mini2 s { color: var(--muted); font-size: 14px; }
+.fv2 .price-mini2 .tchip { font-weight: 800; font-size: 14px; color: #fff; background: var(--warn); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.fv2 .price-mini2 .btn { width: auto; min-height: 48px; padding: 10px 18px; font-size: 17px; flex: none; }

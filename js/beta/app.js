@@ -86,6 +86,9 @@ function quizDone() {
   if (!st.quizDone) {
     set({ quizDone: true });
     track('quiz_done', { n: QN });
+    // Конверсия Meta «KT quiz complete» настроена на событие st_prep_shown (в прежней воронке — экран подготовки к камере после анкеты).
+    // В новой воронке этого экрана нет, поэтому на том же шаге (анкета пройдена) шлём prep_shown: Meta продолжает учиться на нём.
+    track('prep_shown', { n: QN });
     if (LIVE) { try { LV.analytics.sendLead(LV.store.state.sid); } catch { /* нет */ } }
   }
   pre();
@@ -130,8 +133,14 @@ function build() {
 }
 
 // --- Честный таймер цены: один отсчёт на посетителя, обновление страницы его не перезапускает ---
-function deadline(begin = false) { if (!st.offerAt && begin) set({ offerAt: Date.now() + OFFER_MIN * 60000 }); return st.offerAt || 0; }
-const discountOn = () => deadline() > Date.now();
+// Юрий 29.11 («делай» после вечернего среза): отсчёт начинается, когда человек впервые видит цену (короткая или полная карточка),
+// а не при показе профиля, и стоит, пока ребёнок делает упражнения (родитель из США потерял скидку за 15 минут упражнений).
+// До начала отсчёта скидка действует и показано полное время. Один отсчёт на посетителя: обновление страницы его не перезапускает.
+const OFFER_MS = OFFER_MIN * 60000;
+function startOffer() { if (st.offerAt || st.offerOver) return; set({ offerAt: Date.now() + (st.offerLeft || OFFER_MS), offerLeft: 0 }); }
+function pauseOffer() { if (!st.offerAt || st.offerOver) return; const left = st.offerAt - Date.now(); if (left <= 0) set({ offerOver: true }); else set({ offerAt: 0, offerLeft: left }); }
+const offerLeftMs = () => (st.offerOver ? 0 : st.offerAt ? Math.max(0, st.offerAt - Date.now()) : (st.offerLeft || OFFER_MS));
+const discountOn = () => !st.offerOver && (!st.offerAt || st.offerAt > Date.now());
 
 // --- Честное колесо: случайный угол, 8 секторов по 12,5% → по 25% на 14.99 / 13.99 / 13.49 / 12.99. Какая цена выпала, та и списывается. ---
 const WHEEL = [[12.5, 2, '#e0457b'], [12.5, 0, '#ff7a1a'], [12.5, 1.5, '#7a5af5'], [12.5, 1, '#19a37a'], [12.5, 2, '#e0457b'], [12.5, 0, '#ff9a4a'], [12.5, 1.5, '#8f6bff'], [12.5, 1, '#2bb58c']];
@@ -210,8 +219,7 @@ const sportCard = (s, open, tag) => { const S = SPORTS[s.sport]; return `<div cl
 function result() {
   if (st.paid) return plan();
   set({ step: 'result' });
-  deadline(true);
-  const p = prof(), on = discountOn(), d = deadline();
+  const p = prof(), on = discountOn();
   const won = WHEEL_ON && on && st.wheel ? st.wheel.price : null;
   const first = won || (on ? PRICE.first : PRICE.regular);
   const struck = on ? PRICE.regular : null;
@@ -224,6 +232,7 @@ function result() {
   screen(`${betaBar()}<span class="badge${st.moves ? ' ok' : ''}">${esc(st.moves ? TX.badgeRefined : TX.badge)}</span><h1 class="rtitle">${esc(TX.resultTitle)}</h1>
     <div class="strong ph-no-capture"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
     <h2 class="sec-title">${esc(TX.top3)}</h2><div class="mbars ph-no-capture">${p.top.map(bar).join('')}</div><p class="small muted">${esc(st.moves ? TX.refinedNote : TX.byAnswers)}</p>
+    <div class="price-mini2" data-el="price-mini"><div><small>${esc(TX.stickyLabel)}</small><b>${esc(money(first))}</b>${struck ? ` <s>${esc(money(struck))}</s>` : ''}${on ? `<span class="tchip" data-el="offer-timer2">${esc(mmss(offerLeftMs()))}</span>` : ''}</div><button class="btn" data-act="tocard">${esc(TX.cta2)}</button></div>
     ${st.moves ? movesBox() : camBox()}
     <h2 class="sec-title">${esc(TX.sportsTitle)}</h2>
     <div class="sports ph-no-capture">${sportCard(s1, true, TX.sportOpen)}${p.sports.slice(1).map((x) => sportCard(x, false, TX.sportLocked)).join('')}</div>
@@ -236,7 +245,7 @@ function result() {
     <div class="now-later"><div><b>${esc(TX.nowTitle)}</b><ul>${TX.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(TX.laterTitle)}</b><ul>${TX.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
     <div class="inside"><b class="pv-title">${esc(TX.insideTitle)}</b><ul class="points locked-list">${TX.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
-    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(TX.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(TX.timer(mmss(d - Date.now())))}</div>` : `<div class="timer over">${esc(TX.timerOver)}</div>`}
+    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(TX.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(TX.timer(mmss(offerLeftMs())))}</div>` : `<div class="timer over">${esc(TX.timerOver)}</div>`}
       <div class="pc-row"><div><b>${esc(TX.firstLabel)}</b></div><div class="pc-price">${struck ? `<s>${esc(money(struck))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
       <p class="renew">${esc(TX.renew(money(PRICE.regular), fmtDate(Date.now() + PERIOD * DAY)))}</p>
       <label class="email-field"><span class="small">${esc(TX.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(TX.emailPh)}"></label>
@@ -249,7 +258,7 @@ function result() {
     <button class="btn" data-act="tocard">${esc(TX.cta2)}</button>
     <p class="small muted">${esc(TX.note)}</p>${legalLinks()}</div>
     <button class="link center" data-act="reset">${esc(TX.again)}</button>
-    <div class="sticky-pay" data-el="sticky"><span><b>${esc(TX.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(TX.stickyBtn)}</button></div>`, {
+    <div class="sticky-pay" data-el="sticky"><span><b>${esc(TX.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(offerLeftMs()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(TX.stickyBtn)}</button></div>`, {
     reset, cam: runCamera,
     rate: (b) => { set({ rate: Number(b.dataset.n) }); track('rate', { n: st.rate }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
     spin: () => spin(),
@@ -261,17 +270,21 @@ function result() {
   if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
-  if (pc && !st.priceSeen && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } } }, { threshold: 0.3 });
-    io.observe(pc);
-  }
+  const mini = app.querySelector('[data-el=price-mini]');
+  const seen = () => { if (on) startOffer(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } };
+  if ((pc || mini) && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); seen(); } }, { threshold: 0.3 });
+    if (mini) io.observe(mini); if (pc) io.observe(pc);
+  } else seen();
   if (!st.shown) { track('result_shown', { mode: 'answers' }); track('paywall_shown', { amount: first, currency: CUR, regular: PRICE.regular }); set({ shown: true }); }
   if (!st.moves) warmCamera(true);
   if (on) timer = setInterval(() => {
-    const left = d - Date.now();
+    if (!st.offerAt) return; // отсчёт ещё не начат (цену не видели) или стоит на паузе
+    const left = offerLeftMs();
     const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = TX.timer(mmss(left));
     const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
-    if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') result(); }
+    const el3 = app.querySelector('[data-el=offer-timer2]'); if (el3) el3.textContent = mmss(left);
+    if (left <= 0) { clearInterval(timer); set({ offerOver: true }); track('offer_timer_end'); if (st.step === 'result') result(); }
   }, 1000);
 }
 
@@ -324,6 +337,7 @@ async function runCamera() {
   try { [stage, sc, store] = await loadMods(); }
   catch { restore(); camBusy = false; toast(TX.camLoadErr); return; }
   clearInterval(timer);
+  pauseOffer();
   const age = st.a.age || '6-8';
   store.setState({ quiz: { ...(store.state.quiz || {}), age } });
   stage.startStage({
