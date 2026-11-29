@@ -144,8 +144,19 @@ export async function startStage({ done, exit, list = null, mode = 'live' }) {
   const results = [];
   const items = plan();
   for (let i = 0; i < items.length; i++) {
-    const r = await liveExercise(items[i], i, items.length);
+    let r = await liveExercise(items[i], i, items.length);
     if (!alive) return;
+    // Ноль повторов без пропуска — упражнение повторяем один раз (29.11: у двоих из пяти дошедших до цены в коленях и приседах
+    // засчитался ноль: ребёнок выпадал из кадра или делал не так). Сначала говорим почему, затем проверка кадра и то же упражнение.
+    if (!r.skipped && r.done === 0) {
+      const unseen = (r.lostShare || 0) >= 0.2;
+      track('exercise_retry', { key: items[i].key, reason: unseen ? 'unseen' : 'zero' });
+      await retryNotice(unseen);
+      if (!alive) return;
+      if (!CONFIG.exercises[items[i].key].floor) { await framing(); if (!alive) return; }
+      r = await liveExercise(items[i], i, items.length);
+      if (!alive) return;
+    }
     results.push(r);
   }
   say('session_finished');
@@ -158,6 +169,14 @@ function finish(results, mode) {
 }
 
 // Проверка: голова и стопы в кадре
+// Сообщение перед повтором упражнения: текстом на экране и голосом (если фраза записана)
+async function retryNotice(unseen) {
+  const key = unseen ? 'retry_unseen' : 'retry_zero';
+  hud.innerHTML = `<div class="big-center"><div class="t" style="font-size:26px;line-height:1.3;padding:0 22px">${esc(unseen ? T.cam.retryUnseen : T.cam.retryZero)}</div></div>`;
+  if (exists(key)) say(key);
+  await sleep(exists(key) ? 7500 : 4000); // фразы длятся 4,6–7 с
+}
+
 // first — первая проверка сразу после разрешения камеры: телефон ещё в руке у родителя. Первые SETUP_MS, пока в кадре никого нет,
 // показываем спокойную карточку «как поставить телефон», а не «не вижу вас» (29.11: 3 из 8 разрешивших камеру закрыли экран за 2–10 с).
 const SETUP_MS = 15000;
@@ -188,6 +207,7 @@ function framing(first = false) {
         title.textContent = setup ? T.cam.setupTitle : T.cam.frameTitle;
         setupEl.hidden = !setup; msg.hidden = setup; checks.hidden = setup;
         if (first) track(setup ? 'setup_card_shown' : 'setup_card_end', { ms: Math.round(performance.now() - t0) });
+        if (setup && exists('setup_phone')) setTimeout(() => { if (setup && !doneFlag) say('setup_phone', { interrupt: false }); }, 900); // те же три шага голосом
       }
       msg.textContent = c.ok ? T.cam.frameOk : vp && visText(vp) ? visText(vp) : !c.body ? T.cam.frameNoBody : !c.head ? T.cam.frameNoHead : T.cam.frameNoFeet;
       const now = performance.now();
@@ -374,7 +394,7 @@ async function liveExercise(p, i, n) {
   } else say('cue_great', { interrupt: true });
   if (!alive) return null;
   return new Promise((resolve) => {
-    let ui, hintTimer = 0, kneeling = false, kneelSaid = 0, kneelN = 0;
+    let ui, hintTimer = 0, kneeling = false, kneelFrames = 0, tapFrames = 0;
     const kneeWatch = createKneeWatch();
     const run = createRun({
       key: p.key, target: p.target, capSec: p.capSec, ageGroup: state.quiz.age || CONFIG.defaultAge, timed: !!p.timed,
@@ -388,10 +408,12 @@ async function liveExercise(p, i, n) {
           if (stopLoop) { stopLoop(); stopLoop = null; }
           clearTimeout(hintTimer);
           if (carry && !r.skipped) r = { ...r, done: r.target >= 999 ? r.done + carry : Math.min(r.target, r.done + carry), completed: r.target < 999 ? r.done + carry >= r.target : r.completed, metrics: { ...r.metrics, motionStartCarry: carry } };
-          track('exercise_done', { key: p.key, done: r.done, target: r.target, reason: r.reason, sec: r.elapsedSec, fps: poseStatus.fps, ms: Math.round(poseStatus.ms || 0), n: poseStatus.people || 0, skipped: !!r.skipped, summary: `f${diag.frames} np${diag.noPose} ld${diag.lockDrop} e${diag.errors} ${poseStatus.delegate}` });
+          if (p.key === 'shoulder_taps' && tapFrames > 10 && kneelFrames / tapFrames >= 0.5) r = { ...r, easy: true };
+          r = { ...r, lostShare: diag.frames ? Math.round(((diag.noPose + diag.lockDrop) / diag.frames) * 100) / 100 : 0 }; // доля кадров без ребёнка — для решения о повторе
+          track('exercise_done', { key: p.key, done: r.done, target: r.target, reason: r.reason, sec: r.elapsedSec, fps: poseStatus.fps, ms: Math.round(poseStatus.ms || 0), n: poseStatus.people || 0, skipped: !!r.skipped, mode: r.easy ? 'easy' : undefined, summary: `f${diag.frames} np${diag.noPose} ld${diag.lockDrop} e${diag.errors} ${poseStatus.delegate}` });
           diag.frames = 0; diag.noPose = 0; diag.lockDrop = 0;
           drawSkeleton(null);
-          if (!r.skipped) { hud.innerHTML = `<div class="big-center"><div class="done-big" aria-hidden="true">✓</div><div class="t" style="font-size:36px">${esc(T.cam.done)}</div></div>`; await sleep(900); }
+          if (!r.skipped && r.done > 0) { hud.innerHTML = `<div class="big-center"><div class="done-big" aria-hidden="true">✓</div><div class="t" style="font-size:36px">${esc(T.cam.done)}</div></div>`; await sleep(900); }
           resolve(r);
         },
       },
@@ -408,15 +430,12 @@ async function liveExercise(p, i, n) {
       // Тело должно быть в кадре целиком (стоя): иначе подсказка «отойдите» (прогон 26.11: вплотную к телефону было видно одно лицо)
       // Не видно / темно / далеко / обрезаны ноги — голосом и строкой на экране (viscoach, Юрий 27.11)
       runCoach.frame(lm);
-      // Касания плеч: колени на полу не засчитываем (Юрий 26.11). Камера у пола спереди: при упоре на коленях колени
-      // в кадре на уровне ладоней (пол), на носках — заметно выше (прогоны 5 и 6: разница 0,15 против 0,01–0,05 кадра).
-      if (p.key === 'shoulder_taps' && lm) {
-        const now = performance.now();
-        kneeling = kneeWatch(lm, now);
-        if (kneeling) { ui.hint.textContent = T.cam.kneesUp; if (now - kneelSaid > 5000) { kneelSaid = now; kneelN++; say(kneelN % 2 ? 'hint_no_knees_on_floor' : 'hint_keep_body_straight', { interrupt: false }); } }
-        else if (ui.hint.textContent === T.cam.kneesUp) ui.hint.textContent = '';
-      }
-      run.frame(kneeling ? null : lm);
+      // Касания плеч с колен ЗАСЧИТЫВАЕМ как облегчённый вариант (Юрий 29.11; до этого с 26.11 не засчитывали — у детей 4–8 лет
+      // выходило 0–4 касания: планку на носках они не держат). Счёт идёт как обычно, без замечаний «колени от пола»;
+      // если больше половины упражнения прошло на коленях, результат помечается easy и в отчёте стоит пометка.
+      // Признак «на коленях»: камера у пола спереди, колени в кадре на уровне ладоней (на носках — заметно выше).
+      if (p.key === 'shoulder_taps' && lm) { kneeling = kneeWatch(lm, performance.now()); tapFrames++; if (kneeling) kneelFrames++; }
+      run.frame(lm);
       if (window.__poseTap) try { window.__poseTap(p.key, lm); } catch { /* диагностика прогона (tools/e2e-iphone-wi.mjs), у покупателя не задана */ }
     });
   });
