@@ -5,6 +5,7 @@
 // Не переносим из чужих воронок: счётчики «купили за час», выдуманные отзывы, колесо с заданным исходом.
 import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js';
 import { profile, refine } from './scoring.js';
+import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,14 +65,14 @@ function quiz() {
   // Одна похвала ближе к концу анкеты, как в тесте мышления
   const praise = num === QN - 3 ? `<p class="praise"><i aria-hidden="true">✨</i><span>${esc(TX.praise(QN - num + 1))}</span></p>` : '';
   screen(`${head}<h1 class="qtitle">${esc(q.t)}</h1>${q.sub ? `<p class="muted">${esc(q.sub)}</p>` : ''}
-    <div class="opts emo${q.two ? ' two' : ''}${q.pics ? ' pics' : ''}">${q.o.map(([v, label, em]) => `<button class="opt${st.a[q.id] === v ? ' sel' : ''}" data-act="pick" data-v="${esc(v)}"><i class="em" aria-hidden="true">${em}</i><span>${esc(label)}</span></button>`).join('')}</div>${praise}`, { back: () => go(-1), pick });
+    <div class="opts emo${q.two ? ' two' : ''}${q.pics ? ' pics' : ''}">${q.o.map(([v, label, em]) => `<button class="opt${st.a[q.id] === v ? ' sel' : ''}" data-act="pick" data-v="${esc(v)}">${q.pics && PLAY[v] ? PLAY[v] : `<i class="em" aria-hidden="true">${em}</i>`}<span>${esc(label)}</span></button>`).join('')}</div>${praise}`, { back: () => go(-1), pick });
 }
 function info(n, next, back) {
   log('info_seen', { n });
   const p = n === 2 ? profile(st.a) : null;
   const t = n === 2 ? TX.info2.t(QUAL[p.strongest].name.toLowerCase()) : TX.info1.t;
   screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(TX.back)}">←</button><div class="progress"><i style="width:${n === 2 ? 75 : 31}%"></i></div></div>
-    <div class="info-scr"><div class="info-ic" aria-hidden="true">${n === 2 ? QUAL[p.strongest].ic : TX.info1.ic}</div><h1 class="qtitle">${esc(t)}</h1><p class="muted">${esc(n === 2 ? TX.info2.p : TX.info1.p)}</p></div>
+    <div class="info-scr">${n === 2 ? `<div class="info-ic" aria-hidden="true">${QUAL[p.strongest].ic}</div>` : `<div class="info-art">${INFO1}</div>`}<h1 class="qtitle">${esc(t)}</h1><p class="muted">${esc(n === 2 ? TX.info2.p : TX.info1.p)}</p></div>
     <div class="grow"></div><button class="btn" data-act="go">${esc(TX.next)}</button>`, { go: next, back });
 }
 
@@ -92,7 +93,7 @@ function pre() {
 function build() {
   const stepOn = (n, w) => { const li = app.querySelector(`.bsteps li[data-n="${n}"]`); if (li) li.classList.add('on'); const bp = app.querySelector('[data-el=bp]'); if (bp) bp.style.width = `${w}%`; };
   const ask = (q) => { const el = app.querySelector('[data-el=bq]'); if (!el) return; el.innerHTML = `<h2 class="bq-t">${esc(q === 'mins' ? TX.minsQ : TX.whenQ)}</h2><div class="opts">${(q === 'mins' ? TX.mins : TX.when).map((x, n) => `<button class="opt" data-act="bpick" data-q="${q}" data-n="${n}">${esc(x)}</button>`).join('')}</div>`; };
-  screen(`<div class="build"><h1 class="qtitle">${esc(TX.buildTitle)}</h1><div class="progress big"><i data-el="bp" style="width:8%"></i></div>
+  screen(`<div class="build"><div class="build-art">${BUILD}</div><h1 class="qtitle">${esc(TX.buildTitle)}</h1><div class="progress big"><i data-el="bp" style="width:8%"></i></div>
     <ul class="bsteps">${TX.buildSteps.map((x, n) => `<li data-n="${n}">${esc(x)}</li>`).join('')}</ul><div data-el="bq" class="bq"></div></div>`, {
     bpick: (b) => {
       const n = Number(b.dataset.n), el = app.querySelector('[data-el=bq]');
@@ -140,7 +141,7 @@ function spin() {
 
 // --- 5–6. Бесплатный предварительный профиль и экран цены «план на 30 дней» ---
 const bar = ([k, v]) => `<div class="mbar"><span>${QUAL[k].ic} ${esc(QUAL[k].name)}</span><div class="mtrack"><i style="width:${v}%"></i></div></div>`;
-const sportCard = (s, open, tag) => { const S = SPORTS[s.sport]; return `<div class="sport${open ? '' : ' locked'}"><span class="tag">${esc(tag)}</span><b>${S.ic} ${esc(open ? S.name : '••••••••••')}</b>${open ? `<span class="small muted">${esc(S.ex)}</span><p class="small"><b>${esc(TX.because)}</b> ${esc(s.reasons.map((r) => WHY[r]).filter(Boolean).join(', '))}.</p>` : `<span class="small muted blur" aria-hidden="true">${esc(S.ex)}</span>`}</div>`; };
+const sportCard = (s, open, tag) => { const S = SPORTS[s.sport]; return `<div class="sport${open ? '' : ' locked'}"><span class="tag">${esc(tag)}</span><div class="sp-row"><span class="sp-art">${open ? SPORT_ART[s.sport] : '<span class="sp-lock" aria-hidden="true">🔒</span>'}</span><div class="sp-txt"><b>${esc(open ? S.name : '••••••••••')}</b>${open ? `<span class="small muted">${esc(S.ex)}</span>` : `<span class="small muted blur" aria-hidden="true">${esc(S.ex)}</span>`}</div></div>${open ? `<p class="small"><b>${esc(TX.because)}</b> ${esc(s.reasons.map((r) => WHY[r]).filter(Boolean).join(', '))}.</p>` : ''}</div>`; };
 function result() {
   if (st.paid) return plan();
   set({ step: 'result' });
@@ -210,7 +211,10 @@ function result() {
 // --- Тест с камерой: уточнение профиля по механике движений ---
 // Профиль: по ответам, а после упражнений — пересчитанный с измерениями (js/beta/scoring.js refine)
 const prof = () => (st.moves ? refine(st.a, st.moves.q) : profile(st.a));
-const camBox = () => `<div class="cam-box"><b>📷 ${esc(TX.camTitle)}</b><p>${esc(TX.camLead)}</p><ul class="cam-what">${TX.camWhat.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+// Что предстоит ребёнку: кадры из роликов-образцов самого теста (панда показывает упражнения)
+const EX_PICS = [['balance-v1', 'balance'], ['high_knees-v1', 'knees'], ['jumping_jack-v1', 'jj'], ['shoulder_taps-v2', 'taps']];
+const camBox = () => `<div class="cam-box"><div class="cam-art">${CAM}</div><b>${esc(TX.camTitle)}</b><p>${esc(TX.camLead)}</p>
+  <div class="ex-row">${EX_PICS.map(([f, k]) => `<figure><img src="assets/video/${f}.jpg" alt="" loading="lazy" decoding="async"><figcaption>${esc(TX.exPic[k])}</figcaption></figure>`).join('')}</div><ul class="cam-what">${TX.camWhat.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
   <button class="btn" data-act="cam">${esc(TX.camBtn)}</button><p class="small muted center">${esc(TX.camNote)}</p><p class="small muted center">${esc(TX.camLang)}</p></div>`;
 const factLine = (r) => (r.skipped ? `${(TX.ex[r.key] ? TX.ex[r.key](0, r.target).split(':')[0] : r.key)}: ${TX.exSkipped}`
   : (TX.ex[r.key] ? TX.ex[r.key](r.done, r.target >= 999 ? Math.round(r.capSec || r.elapsedSec || 0) : r.target) : `${r.key}: ${r.done}`) + (r.easy ? ` ${TX.exEasy}` : ''));

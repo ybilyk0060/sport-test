@@ -113,3 +113,18 @@ ol.plan li { background: var(--bg); border-radius: 14px; padding: 12px 14px; dis
 .cam-box.done { background: #eefaf4; box-shadow: inset 0 0 0 1.5px #bfe8d6; }
 .cam-box.done ul.cam-what li::before { content: "✓"; color: var(--ok); }
 .cam-box .link { justify-self: start; padding: 4px 0; }
+/* Рисунки тестовой воронки (js/beta/art.js) */
+.opts.pics .opt svg { display: block; width: 100%; height: auto; border-radius: 12px; }
+.opts.pics .opt { padding: 8px 8px 10px; }
+.info-art svg { width: min(100%, 300px); height: auto; display: block; }
+.build-art svg { width: 180px; height: auto; display: block; margin: 0 auto; }
+.sp-row { display: flex; gap: 12px; align-items: center; }
+.sp-art { flex: none; width: 60px; height: 60px; display: grid; place-items: center; }
+.sp-art svg { width: 60px; height: 60px; display: block; }
+.sp-lock { width: 60px; height: 60px; border-radius: 50%; background: #ece4d6; display: grid; place-items: center; font-size: 24px; }
+.sp-txt { display: grid; gap: 2px; }
+.cam-art svg { width: 100%; max-width: 280px; height: auto; display: block; margin: 0 auto; }
+.ex-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 8px; margin: 0; }
+.ex-row figure { margin: 0; display: grid; gap: 4px; }
+.ex-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 30%; border-radius: 12px; background: #fff; }
+.ex-row figcaption { font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
