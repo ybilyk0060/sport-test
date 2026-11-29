@@ -23,6 +23,9 @@ const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 // Тестовая версия воронки живёт по адресу /beta/ (на localhost: ?beta=1). Своё хранилище, без аналитики и без списаний.
 const BETA = /\/beta\//.test(location.pathname) || (LOCAL && (() => { try { if (params.get('beta') === '1') sessionStorage.setItem('mind.beta', '1'); return sessionStorage.getItem('mind.beta') === '1'; } catch { return params.get('beta') === '1'; } })());
 if (BETA) document.body.classList.add('is-beta');
+// Новая воронка (смайлы, картинки, «что беспокоит», сбор плана, план на 4 недели) идёт всем. BETA = только режим без аналитики и без списаний.
+const FUNNEL = true;
+const EMAIL_STEP = false; // email до цены не собираем: контакт только на оплате
 
 // --- Язык: ?lang=en|de|fr|ru (запоминается), иначе язык браузера (de, fr), иначе en. Русский только по ссылке. ---
 const LANGS = ['en', 'de', 'fr', 'ru'];
@@ -49,6 +52,9 @@ let D = null;
 const AMERICAS = /-(CA|US)$/i.test(navigator.language || '') && (() => { try { return /^America\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch { return false; } })(); // fr-CA: французский текст, но доллары и без европейской галочки
 const CUR = Object.hasOwn(SUB.prices, params.get('cur') || '') && params.get('cur') !== 'UAH' ? params.get('cur') : (!AMERICAS && { de: 'EUR', fr: 'EUR' }[LANG]) || 'USD';
 const PRICE = SUB.prices[CUR];
+// Колесо цены: на живом сайте включается только когда в Paddle заведены скидки под каждую цену колеса (config: prices[CUR].wheel = { '12.99': 'dsc_…' })
+const WHEEL_IDS = (CONFIG.paddleCheckout && CONFIG.paddleCheckout.prices[CUR] && CONFIG.paddleCheckout.prices[CUR].wheel) || null;
+const WHEEL_ON = BETA || !!WHEEL_IDS;
 const LOC = { en: 'en-US', de: 'de-DE', fr: 'fr-FR', ru: 'ru-RU' }[LANG];
 const money = (n) => new Intl.NumberFormat(LOC, { style: 'currency', currency: CUR, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 const fmtDate = (t) => new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'long' });
@@ -127,13 +133,13 @@ function quiz() {
     track('quiz_answer', { q: i + 1 });
     if (i + 1 >= all.length) return finish();
     try { history.pushState(null, ''); } catch { /* нет */ }
-    if (BETA && (i + 1 === 8 || i + 1 === 18)) return info(i + 1 === 8 ? 1 : 2, () => { set({ i: i + 1 }); quiz(); });
+    if (FUNNEL && (i + 1 === 8 || i + 1 === 18)) return info(i + 1 === 8 ? 1 : 2, () => { set({ i: i + 1 }); quiz(); });
     set({ i: i + 1 }); quiz();
   };
   const back = () => { if (i === 0) return landing(); set({ i: i - 1 }); quiz(); };
-  const em = BETA ? (id.startsWith('s:') ? EMOJI.scale : EMOJI[id]) || [] : [];
+  const em = FUNNEL ? (id.startsWith('s:') ? EMOJI.scale : EMOJI[id]) || [] : [];
   const qq = D.questions.find((x) => x.id === id);
-  const pics = BETA && qq && PIC_Q[id] ? qq.options.map((o) => `img/mind/quiz/${PIC_Q[id]}-${o.scale}.webp`) : null;
+  const pics = FUNNEL && qq && PIC_Q[id] ? qq.options.map((o) => `img/mind/quiz/${PIC_Q[id]}-${o.scale}.webp`) : null;
   const opts = (list, sel, cls = '') => `<div class="opts ph-no-capture ${cls}${pics ? ' pics' : em.length ? ' emo' : ''}">${list.map((x, n) => `<button class="opt${sel === n ? ' sel' : ''}" data-act="pick" data-n="${n}">${pics ? `<img src="${pics[n]}" alt="" loading="lazy" decoding="async">` : em[n] ? `<i class="em" aria-hidden="true">${em[n]}</i>` : ''}<span>${esc(x)}</span></button>`).join('')}</div>`;
   if (id === 'name') {
     screen(`${head}<h1 class="qtitle">${esc(T.intro.nameQ)}</h1>
@@ -155,7 +161,7 @@ function quiz() {
   else { const q = D.questions.find((x) => x.id === id); title = q.text; list = q.options.map((o) => o.text); sel = st.answers[id]; save = (n) => set({ answers: { ...st.answers, [id]: n } }); }
   // Одна похвала ближе к концу анкеты (19-й шаг из 25). 56 = 8 ведущих типов × 7 вторых, это число сочетаний, а не доля детей
   let praise = '';
-  if (i === (BETA ? 21 : 18)) { praise = XT.praise(all.length - i); track('quiz_praise'); }
+  if (i === (FUNNEL ? 21 : 18)) { praise = XT.praise(all.length - i); track('quiz_praise'); }
   screen(`${head}<h1 class="qtitle">${esc(title)}</h1>${lead ? `<p class="muted">${esc(lead)}</p>` : ''}${opts(list, sel, cls)}${praise ? `<p class="praise ph-no-capture"><i aria-hidden="true">✨</i><span>${esc(praise)}</span></p>` : ''}`, {
     back,
     pick: (b0) => { const b = b0.closest('.opt') || b0; const box = b.parentElement; if (box.dataset.busy) return; box.dataset.busy = '1'; save(Number(b.dataset.n)); b.classList.add('sel'); setTimeout(next, 120); },
@@ -166,8 +172,9 @@ function finish() {
   const result = score(st.answers, st.sliders);
   set({ result, step: 'result' });
   track('quiz_done');
-  if (BETA) { set({ step: 'pre', pre: 'worry' }); return pre(); }
-  sendLead(visitor.sid + '-m', 'mind_quiz_complete'); // «анкета завершена» для обучения рекламы; отдельный ключ, чтобы не склеиваться с тестом спорта
+  if (!BETA) sendLead(visitor.sid + '-m', 'mind_quiz_complete');
+  if (FUNNEL) { set({ step: 'pre', pre: 'worry' }); return pre(); }
+  // // «анкета завершена» для обучения рекламы; отдельный ключ, чтобы не склеиваться с тестом спорта
   screen(`<div class="center calc"><div class="spinner"></div><h2>${esc(T.calc)}</h2></div>`);
   setTimeout(result_, 1800);
 }
@@ -213,7 +220,7 @@ function result_(note = '') {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return report();
-  if (BETA) return resultBeta(note);
+  if (FUNNEL) return resultBeta(note);
   set({ step: 'result' });
   offerDeadline(true);
   const P = T.pay, on = discountOn(), first = firstPrice(), d = offerDeadline();
@@ -289,7 +296,7 @@ function result_(note = '') {
   }, 1000);
   if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR }); set({ shown: true }); }
 }
-// ====== Тестовая версия воронки (BETA). На живом сайте этот код не вызывается. ======
+// ====== Новая воронка (FUNNEL): экраны между анкетой и ценой, экран цены с планом на 4 недели ======
 const WORRY = ['focus', 'patience', 'school', 'screens', 'confidence', 'hobby'];
 const WORRY_EM = { focus: '🎯', patience: '🧩', school: '📚', screens: '📱', confidence: '🌱', hobby: '🧭' };
 // Смайлы у вариантов ответа (по порядку вариантов, он одинаков во всех языках) и вопросы с картинками-плитками
@@ -300,6 +307,7 @@ const EMOJI = { age: ['🧸', '🎒', '📚'], gender: ['👦', '👧'], goal: [
 const PIC_Q = { q1: 'q1', q2: 'q2', q7: 'q2' };
 // Инфо-экран между блоками вопросов
 function info(n, go) {
+  track('info_seen', { n });
   let r0 = null;
   if (n === 2) { try { r0 = score(st.answers, st.sliders); } catch { r0 = null; } }
   const two = n === 2 && r0 && r0.primary;
@@ -310,13 +318,14 @@ function pre() {
   set({ step: 'pre' });
   const stage = st.pre || 'worry';
   if (stage === 'build') return build();
-  if (stage === 'ready') return ready();
+  if (stage === 'ready' && EMAIL_STEP) return ready();
+  if (stage === 'ready' || stage === 'done') return result_();
   const sel = new Set(st.worries || []);
   screen(`<h1 class="qtitle">${esc(BT.worryQ)}</h1><p class="muted">${esc(BT.worryLead)}</p>
     <div class="opts multi emo">${WORRY.map((k) => `<button class="opt${sel.has(k) ? ' sel' : ''}" data-act="tog" data-k="${k}"><i class="em" aria-hidden="true">${WORRY_EM[k]}</i><span>${esc(BT.worries[k])}</span></button>`).join('')}</div>
     <div class="grow"></div><button class="btn" data-act="go">${esc(BT.next)}</button>`, {
     tog: (b0) => { const b = b0.closest('.opt') || b0; const k = b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.classList.toggle('sel', sel.has(k)); set({ worries: [...sel] }); },
-    go: () => { set({ worries: [...sel], pre: 'build' }); pre(); },
+    go: () => { set({ worries: [...sel], pre: 'build' }); track('worries_done', { count: sel.size, worries: [...sel].join(',') }); pre(); },
   });
 }
 function build() {
@@ -329,7 +338,8 @@ function build() {
       const n = Number(b.dataset.n);
       if (b.dataset.q === 'mins') { set({ mins: n }); stepOn(1, 66); const el = app.querySelector('[data-el=bq]'); if (el) el.innerHTML = ''; setTimeout(() => ask('when'), 700); return; }
       set({ when: n }); stepOn(2, 100); const el = app.querySelector('[data-el=bq]'); if (el) el.innerHTML = '';
-      setTimeout(() => { if (st.step === 'pre') { set({ pre: 'ready' }); pre(); } }, 1100);
+      track('plan_built', { mins: st.mins, when: st.when });
+      setTimeout(() => { if (st.step !== 'pre') return; if (EMAIL_STEP) { set({ pre: 'ready' }); pre(); } else { set({ pre: 'done' }); result_(); } }, 1100);
     },
   });
   setTimeout(() => { stepOn(0, 33); ask('mins'); }, 900);
@@ -347,9 +357,9 @@ function ready() {
     },
   });
 }
-// Колесо цены первого платежа: доля сектора (в процентах круга) и скидка от обычной цены первого платежа.
-// Сектор выбирается случайным углом, поэтому шанс каждой цены равен его доле: 50% без скидки, 30% −3, 15% −5, 5% −7.
-const WHEEL = [[25, 0, '#6a4df5'], [15, 3, '#19a37a'], [15, 5, '#f08a24'], [25, 0, '#8f6bff'], [15, 3, '#2bb58c'], [5, 7, '#e0457b']];
+// Колесо цены первого платежа: доля сектора (в процентах круга) и скидка от цены первого платежа.
+// Сектор выбирается случайным углом, шанс каждой цены равен её доле: по 25% на 14.99, 13.99, 13.49 и 12.99. Ниже 12.99 не бывает.
+const WHEEL = [[12.5, 2, '#e0457b'], [12.5, 0, '#6a4df5'], [12.5, 1.5, '#f08a24'], [12.5, 1, '#19a37a'], [12.5, 2, '#e0457b'], [12.5, 0, '#8f6bff'], [12.5, 1.5, '#f0a024'], [12.5, 1, '#2bb58c']];
 const wheelPrice = (off) => Math.round((PRICE.first - off) * 100) / 100;
 function wheelHtml() {
   let acc = 0; const stops = []; const labels = [];
@@ -372,7 +382,7 @@ function spin(btn) {
   for (const [share, o] of WHEEL) { acc += share * 3.6; if (a < acc) { off = o; break; } }
   const el = app.querySelector('[data-el=wheel]');
   if (el) el.style.transform = `rotate(${360 * 5 - a}deg)`;
-  setTimeout(() => { set({ wheel: { a: Math.round(a * 10) / 10, price: wheelPrice(off) } }); if (st.step === 'result') { resultBeta(); const pc = app.querySelector('[data-el=wheelbox]'); if (pc) pc.scrollIntoView({ block: 'start' }); } }, 4300);
+  setTimeout(() => { set({ wheel: { a: Math.round(a * 10) / 10, price: wheelPrice(off) } }); track('wheel_spin', { amount: wheelPrice(off), currency: CUR }); if (st.step === 'result') { resultBeta(); const pc = app.querySelector('[data-el=wheelbox]'); if (pc) pc.scrollIntoView({ block: 'start' }); } }, 4300);
 }
 // Смена варианта перерисовывает экран, но оставляет человека у блока цены
 function pickVariant(v) { if ((st.variant || 'sub') === v) return; set({ variant: v }); resultBeta(); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ block: 'start' }); }
@@ -381,8 +391,8 @@ function resultBeta(note = '') {
   set({ step: 'result' });
   offerDeadline(true);
   const P = T.pay, on = discountOn(), d = offerDeadline();
-  const once = st.variant === 'once';
-  const won = on && st.wheel ? st.wheel.price : null;
+  const once = false; // вариант «разово» убран
+  const won = WHEEL_ON && on && st.wheel ? st.wheel.price : null;
   const first = won || firstPrice();
   const struck = once ? (won && won < PRICE.first ? PRICE.first : null) : (on ? PRICE.regular : null);
   const off = struck ? Math.round((1 - first / struck) * 100) : 0;
@@ -404,35 +414,45 @@ function resultBeta(note = '') {
     ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
     <div class="now-later"><div><b>${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
     <div class="inside"><b class="pv-title">${esc(BT.insideTitle)}</b><ul class="points locked-list">${BT.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    ${on ? wheelHtml() : ''}
+    ${on && WHEEL_ON ? wheelHtml() : ''}
     <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(P.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(P.timer(mmss(d - Date.now())))}</div>` : `<div class="timer over">${esc(P.timerOver)}</div>`}
-      <b class="pv-title">${esc(BT.pickTitle)}</b>
-      <div class="plans">
-        <button class="plan-opt${once ? '' : ' sel'}" data-act="vsub"><span><b>${esc(BT.varSub)}</b><small>${esc(BT.planSubD)}</small></span><em>${on ? `<s>${esc(money(PRICE.regular))}</s>` : ''}<b>${esc(money(first))}</b><small>${esc(P.firstLabel(SUB.periodDays))}</small></em></button>
-        <button class="plan-opt${once ? ' sel' : ''}" data-act="vonce"><span><b>${esc(BT.varOnce)}</b><small>${esc(BT.planOnceD)}</small></span><em><b>${esc(money(first))}</b><small>${esc(BT.onceLabel)}</small></em></button>
-      </div>
+      <div class="pc-row"><div><b>${esc(P.firstLabel(SUB.periodDays))}</b></div>
+      <div class="pc-price">${struck ? `<s>${esc(money(struck))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
       <p class="renew">${esc(once ? BT.onceNote : P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}</p>
       <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
       <p class="fine consent-line">${esc(once ? BT.onceFine(money(first)) : P.fine(money(first), money(PRICE.regular), SUB.periodDays))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <button class="btn" data-act="pay">${esc(once ? BT.onceCta(money(first)) : P.cta(money(first)))}</button>
-      <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
+      ${BETA ? `<p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>` : ""}
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
-    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.filter((_, i) => !(once && i === 0)).map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
     <p class="fine">${esc(D.disclaimer)}</p>
     ${legalLinks()}</div>
+    <button class="link center" data-act="restore">${esc(P.restore)}</button>
     <button class="link center" data-act="again">${esc(T.result.again)}</button>
     <div class="sticky-pay" data-el="sticky"><span><b>${esc(XT.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(XT.stickyBtn)}</button></div>`, {
-    vsub: () => pickVariant('sub'),
-    vonce: () => pickVariant('once'),
-    tocard: () => { const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-    rate: (b) => { set({ rate: Number(b.dataset.n) }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
+    restore: () => restore(),
+    tocard: () => { track('cta2_click'); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    rate: (b) => { set({ rate: Number(b.dataset.n) }); track('rate', { n: Number(b.dataset.n) }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
     spin: (b) => spin(b),
-    toprice: () => { const c = app.querySelector(st.wheel || !on ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-    pay: () => {
+    toprice: () => { track('sticky_click'); const c = app.querySelector(st.wheel || !on || !WHEEL_ON ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    pay: (btn) => {
       const emailEl = app.querySelector('[data-el=email]');
       const email = emailEl.value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
+      if (!BETA) {
+        if (btn.disabled) return;
+        btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
+        const orderId = newOrderId(visitor.sid);
+        let amount = firstPrice(), discountId;
+        if (WHEEL_IDS && discountOn() && st.wheel && st.wheel.price < amount && WHEEL_IDS[st.wheel.price.toFixed(2)]) { amount = st.wheel.price; discountId = WHEEL_IDS[amount.toFixed(2)]; } // цена с колеса списывается только через свою скидку Paddle
+        set({ email, orderId, orderAt: Date.now(), payAmount: amount, waiver: needWithdrawal() }); // сумма фиксируется в момент нажатия
+        track('pay_click', { provider: payment.name, amount, discount: amount < PRICE.regular, plan: 'sub', currency: CUR });
+        const ret = new URL(location.href); ret.search = ''; ret.hash = '';
+        Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, discount: amount < PRICE.regular, description: T.title, returnUrl: ret.toString(), product: 'mind', regular: PRICE.regular, discountId }))
+          .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
+        return;
+      }
       const now = Date.now();
       set({ email, sub: { status: 'active', startedAt: now, paidUntil: now + 30 * DAY, test: true } }); // тестовая версия: без списания, сразу показываем платный отчёт
       report(); toast(BT.testPaid);
@@ -443,11 +463,16 @@ function resultBeta(note = '') {
   if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
+  if (pc && !st.priceSeen && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } } }, { threshold: 0.3 });
+    io.observe(pc);
+  }
+  if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR }); set({ shown: true }); }
   if (on) timer = setInterval(() => {
     const left = d - Date.now();
     const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = P.timer(mmss(left));
     const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
-    if (left <= 0) { clearInterval(timer); if (st.step === 'result') resultBeta(); }
+    if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') resultBeta(); }
   }, 1000);
 }
 function retake() {
@@ -652,7 +677,7 @@ function cancelForm() {
 function route() {
   if (subActive()) return st.step === 'daily' ? daily() : st.step === 'manage' ? manage() : report();
   if (st.step === 'quiz') return quiz();
-  if (BETA && st.step === 'pre' && st.result) return pre();
+  if (FUNNEL && st.step === 'pre' && st.result) return pre();
   if (st.result && st.step !== 'landing') return result_(); // в т.ч. подписка закончилась: показываем результат и оплату, а не первый экран
   return landing();
 }

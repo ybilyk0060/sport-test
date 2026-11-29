@@ -121,12 +121,12 @@ const paddleProvider = {
   name: 'paddle',
   get isTest() { return !CONFIG.paddleCheckout || CONFIG.paddleCheckout.env !== 'production'; },
   async mode() { return this.isTest ? 'test' : 'live'; },
-  async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular }) {
+  async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular, discountId }) {
     const C = CONFIG.paddleCheckout, pr = C && C.prices[currency];
     if (!pr || !pr.price) throw new Error('no paddle price for ' + currency);
     const done = new URL(returnUrl); done.searchParams.set('pay', 'check'); done.searchParams.set('order', orderId);
     let seenLoaded = false, codeFallback = false;
-    const code = promoCode(), intro = discount && pr.discount ? { discountId: pr.discount } : {};
+    const code = promoCode(), intro = discount && (discountId || pr.discount) ? { discountId: discountId || pr.discount } : {};
     const P = await loadPaddle((e) => {
       const n = e && e.name;
       // Код из ссылки не принят (исчерпан, истёк, опечатка): Paddle тогда открывает окно по полной цене. Покупателю обещана
