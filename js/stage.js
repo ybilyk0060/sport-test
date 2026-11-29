@@ -1,19 +1,19 @@
 // Экран камеры: разрешение → проверка кадра → 4 упражнения. И запасной путь: разбор записи.
 
-import { T } from './i18n/index.js?v=d769a1e-mx1vpk2f';
-import { CONFIG } from './config.js?v=d769a1e-mx1vpk2f';
-import { state, setState, track, exportHandoff } from './store.js?v=d769a1e-mx1vpk2f';
-import { detectEnv, chromeIntentUrl, safariUrl } from './env.js?v=d769a1e-mx1vpk2f';
-import { openCamera, stopCamera, keepAwake, camStatus } from './camera.js?v=d769a1e-mx1vpk2f';
-import { preloadPose, poseSupported, poseStatus, resetPersonLock, diag } from './pose.js?v=d769a1e-mx1vpk2f';
-import { unlockAudio, preloadClips, say, sayQueue, stopVoice, exists } from './audio.js?v=d769a1e-mx1vpk2f';
-import { framingCheck, frameLoop, createRun } from './session.js?v=d769a1e-mx1vpk2f';
-import { createRaiseHand, createPlankHold } from './gesture.js?v=d769a1e-mx1vpk2f';
-import { recording } from './analytics.js?v=d769a1e-mx1vpk2f';
-import { demoSvg } from './demos.js?v=d769a1e-mx1vpk2f';
-import { EX_QUALITY } from './scoring.js?v=d769a1e-mx1vpk2f';
-import { greenOverlay } from './greenkey.js?v=d769a1e-mx1vpk2f';
-import { createVisCoach } from './viscoach.js?v=d769a1e-mx1vpk2f';
+import { T } from './i18n/index.js?v=e9add83-mx1vxz3d';
+import { CONFIG } from './config.js?v=e9add83-mx1vxz3d';
+import { state, setState, track, exportHandoff } from './store.js?v=e9add83-mx1vxz3d';
+import { detectEnv, chromeIntentUrl, safariUrl } from './env.js?v=e9add83-mx1vxz3d';
+import { openCamera, stopCamera, keepAwake, camStatus } from './camera.js?v=e9add83-mx1vxz3d';
+import { preloadPose, poseSupported, poseStatus, resetPersonLock, diag } from './pose.js?v=e9add83-mx1vxz3d';
+import { unlockAudio, preloadClips, say, sayQueue, stopVoice, exists } from './audio.js?v=e9add83-mx1vxz3d';
+import { framingCheck, frameLoop, createRun } from './session.js?v=e9add83-mx1vxz3d';
+import { createRaiseHand, createPlankHold } from './gesture.js?v=e9add83-mx1vxz3d';
+import { recording } from './analytics.js?v=e9add83-mx1vxz3d';
+import { demoSvg } from './demos.js?v=e9add83-mx1vxz3d';
+import { EX_QUALITY } from './scoring.js?v=e9add83-mx1vxz3d';
+import { greenOverlay } from './greenkey.js?v=e9add83-mx1vxz3d';
+import { createVisCoach } from './viscoach.js?v=e9add83-mx1vxz3d';
 // Подсказки видимости: новые фразы (vis_*) озвучиваются после записи голоса; пока их нет — ближайшая записанная
 const VIS_FALLBACK = { vis_cant_see: 'hint_show_full_body', vis_head: 'frame_step_back', vis_contrast: 'hint_show_full_body', vis_light_behind: 'hint_show_full_body', vis_more_light: null };
 const sayVis = (k) => { const c = exists(k) ? k : VIS_FALLBACK[k]; if (c) say(c, { interrupt: false }); };
