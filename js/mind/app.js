@@ -12,6 +12,7 @@ import * as subapi from '../subapi.js?v=466a2a2-mx0vex7n';
 import { UI } from './texts.js?v=466a2a2-mx0vex7n';
 import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=466a2a2-mx0vex7n';
 import { X } from './extra.js?v=466a2a2-mx0vex7n';
+import { B } from './beta.js?v=466a2a2-mx0vex7n';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -19,13 +20,18 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const DAY = 86400000;
 const SUB = CONFIG.subscription;
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+// Тестовая версия воронки живёт по адресу /beta/ (на localhost: ?beta=1). Своё хранилище, без аналитики и без списаний.
+const BETA = /\/beta\//.test(location.pathname) || (LOCAL && (() => { try { if (params.get('beta') === '1') sessionStorage.setItem('mind.beta', '1'); return sessionStorage.getItem('mind.beta') === '1'; } catch { return params.get('beta') === '1'; } })());
+if (BETA) document.body.classList.add('is-beta');
 
 // --- Язык: ?lang=en|de|fr|ru (запоминается), иначе язык браузера (de, fr), иначе en. Русский только по ссылке. ---
 const LANGS = ['en', 'de', 'fr', 'ru'];
+const LANG_KEY = BETA ? 'mindtest.beta.lang' : 'mindtest.lang';
 function pickLang() {
   const q = params.get('lang');
-  if (LANGS.includes(q)) { try { localStorage.setItem('mindtest.lang', q); } catch { /* нет доступа */ } return q; }
-  try { const s = localStorage.getItem('mindtest.lang'); if (LANGS.includes(s)) return s; } catch { /* нет доступа */ }
+  if (LANGS.includes(q)) { try { localStorage.setItem(LANG_KEY, q); } catch { /* нет доступа */ } return q; }
+  try { const s = localStorage.getItem(LANG_KEY); if (LANGS.includes(s)) return s; } catch { /* нет доступа */ }
+  if (BETA) return 'ru'; // тестовую версию Юрий смотрит на русском
   for (const l of navigator.languages || [navigator.language]) {
     const c = String(l || '').slice(0, 2).toLowerCase();
     if (c === 'de' || c === 'fr' || c === 'en') return c;
@@ -35,6 +41,7 @@ function pickLang() {
 const LANG = pickLang();
 const T = UI[LANG];
 const XT = X[LANG];
+const BT = B[LANG];
 const loadData = () => (LANG === 'de' ? import('./data-de.js?v=466a2a2-mx0vex7n') : LANG === 'fr' ? import('./data-fr.js?v=466a2a2-mx0vex7n') : LANG === 'ru' ? import('./data-ru.js?v=466a2a2-mx0vex7n') : import('./data-en.js?v=466a2a2-mx0vex7n')).then((m) => m.default);
 let D = null;
 
@@ -52,13 +59,13 @@ const LEGAL = { pricing: `${DOC}#pricing`, terms: `${DOC}#terms`, refund: `${DOC
 const legalLinks = () => `<nav class="legal-links">${Object.keys(LEGAL).map((k) => `<a href="${LEGAL[k]}">${esc(T.legal[k])}</a>`).join('')}<a href="?cancel=1">${esc(T.sub.cancelLink)}</a></nav>`;
 
 // --- Состояние ---
-const KEY = 'mindtest.v1.state';
+const KEY = BETA ? 'mindtest.beta.state' : 'mindtest.v1.state';
 const fresh = () => ({ step: 'landing', i: 0, intro: {}, name: '', answers: {}, sliders: {}, goal: null, result: null, email: '', orderId: null, payAmount: null, pending: null, pendingAt: 0, sub: null, subToken: null, done: {}, doneFor: 0, startedAt: Date.now() });
 let st = fresh();
 try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') st = { ...fresh(), ...v }; } catch { /* нет доступа */ }
-const set = (patch) => { Object.assign(st, patch); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* нет доступа */ } if (patch.step) screenView('mind', patch.step, LANG); return st; };
+const set = (patch) => { Object.assign(st, patch); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* нет доступа */ } if (patch.step && !BETA) screenView('mind', patch.step, LANG); return st; };
 // У подписчика каждое событие несёт номер дня подписки: по нему видно удержание по дням и день отмены
-const track = (name, props = {}) => trackRaw(`mind_${name}`, { app: 'mind', lang: LANG, ...(st && st.sub && st.sub.startedAt ? { day: dayNumber(st.sub.startedAt) } : {}), ...props });
+const track = (name, props = {}) => BETA ? undefined : trackRaw(`mind_${name}`, { app: 'mind', lang: LANG, ...(st && st.sub && st.sub.startedAt ? { day: dayNumber(st.sub.startedAt) } : {}), ...props });
 
 // --- Экран ---
 let timer = 0;
@@ -120,10 +127,14 @@ function quiz() {
     track('quiz_answer', { q: i + 1 });
     if (i + 1 >= all.length) return finish();
     try { history.pushState(null, ''); } catch { /* нет */ }
+    if (BETA && (i + 1 === 8 || i + 1 === 18)) return info(i + 1 === 8 ? 1 : 2, () => { set({ i: i + 1 }); quiz(); });
     set({ i: i + 1 }); quiz();
   };
   const back = () => { if (i === 0) return landing(); set({ i: i - 1 }); quiz(); };
-  const opts = (list, sel, cls = '') => `<div class="opts ph-no-capture ${cls}">${list.map((x, n) => `<button class="opt${sel === n ? ' sel' : ''}" data-act="pick" data-n="${n}">${esc(x)}</button>`).join('')}</div>`;
+  const em = BETA ? (id.startsWith('s:') ? EMOJI.scale : EMOJI[id]) || [] : [];
+  const qq = D.questions.find((x) => x.id === id);
+  const pics = BETA && qq && PIC_Q[id] ? qq.options.map((o) => `img/mind/cards/${o.scale}-${PIC_Q[id]}.webp`) : null;
+  const opts = (list, sel, cls = '') => `<div class="opts ph-no-capture ${cls}${pics ? ' pics' : em.length ? ' emo' : ''}">${list.map((x, n) => `<button class="opt${sel === n ? ' sel' : ''}" data-act="pick" data-n="${n}">${pics ? `<img src="${pics[n]}" alt="" loading="lazy" decoding="async">` : em[n] ? `<i class="em" aria-hidden="true">${em[n]}</i>` : ''}<span>${esc(x)}</span></button>`).join('')}</div>`;
   if (id === 'name') {
     screen(`${head}<h1 class="qtitle">${esc(T.intro.nameQ)}</h1>
       <input class="field" data-el="name" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="${esc(T.intro.namePh)}" value="${esc(st.name)}">
@@ -144,10 +155,10 @@ function quiz() {
   else { const q = D.questions.find((x) => x.id === id); title = q.text; list = q.options.map((o) => o.text); sel = st.answers[id]; save = (n) => set({ answers: { ...st.answers, [id]: n } }); }
   // Одна похвала ближе к концу анкеты (19-й шаг из 25). 56 = 8 ведущих типов × 7 вторых, это число сочетаний, а не доля детей
   let praise = '';
-  if (i === 18) { praise = XT.praise(all.length - i); track('quiz_praise'); }
+  if (i === (BETA ? 21 : 18)) { praise = XT.praise(all.length - i); track('quiz_praise'); }
   screen(`${head}<h1 class="qtitle">${esc(title)}</h1>${lead ? `<p class="muted">${esc(lead)}</p>` : ''}${opts(list, sel, cls)}${praise ? `<p class="praise ph-no-capture"><i aria-hidden="true">✨</i><span>${esc(praise)}</span></p>` : ''}`, {
     back,
-    pick: (b) => { const box = b.parentElement; if (box.dataset.busy) return; box.dataset.busy = '1'; save(Number(b.dataset.n)); b.classList.add('sel'); setTimeout(next, 120); },
+    pick: (b0) => { const b = b0.closest('.opt') || b0; const box = b.parentElement; if (box.dataset.busy) return; box.dataset.busy = '1'; save(Number(b.dataset.n)); b.classList.add('sel'); setTimeout(next, 120); },
   });
   onBack = back;
 }
@@ -155,13 +166,14 @@ function finish() {
   const result = score(st.answers, st.sliders);
   set({ result, step: 'result' });
   track('quiz_done');
+  if (BETA) { set({ step: 'pre', pre: 'worry' }); return pre(); }
   sendLead(visitor.sid + '-m', 'mind_quiz_complete'); // «анкета завершена» для обучения рекламы; отдельный ключ, чтобы не склеиваться с тестом спорта
   screen(`<div class="center calc"><div class="spinner"></div><h2>${esc(T.calc)}</h2></div>`);
   setTimeout(result_, 1800);
 }
 
 // --- Честный таймер скидки: один отсчёт на посетителя, обновление страницы его не перезапускает ---
-const OFFER = 'mindtest.v1.offer';
+const OFFER = BETA ? 'mindtest.beta.offer' : 'mindtest.v1.offer';
 let offerMem = null; // если хранилище браузера недоступно, отсчёт живёт до закрытия страницы (иначе скидки не было бы вовсе)
 function offerDeadline(start = false) {
   let d = offerMem;
@@ -201,6 +213,7 @@ function result_(note = '') {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return report();
+  if (BETA) return resultBeta(note);
   set({ step: 'result' });
   offerDeadline(true);
   const P = T.pay, on = discountOn(), first = firstPrice(), d = offerDeadline();
@@ -275,6 +288,167 @@ function result_(note = '') {
     if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') result_(); }
   }, 1000);
   if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR }); set({ shown: true }); }
+}
+// ====== Тестовая версия воронки (BETA). На живом сайте этот код не вызывается. ======
+const WORRY = ['focus', 'patience', 'school', 'screens', 'confidence', 'hobby'];
+const WORRY_EM = { focus: '🎯', patience: '🧩', school: '📚', screens: '📱', confidence: '🌱', hobby: '🧭' };
+// Смайлы у вариантов ответа (по порядку вариантов, он одинаков во всех языках) и вопросы с картинками-плитками
+const EMOJI = { age: ['🧸', '🎒', '📚'], gender: ['👦', '👧'], goal: ['🎯', '💪', '🧭', '🗝️'], scale: ['🙅', '🤏', '👍', '💪', '⭐'],
+  q3: ['⚙️', '🪐', '💬', '💗'], q4: ['🏗️', '🎵', '🤸', '🏆'], q5: ['🧗', '📣', '🔎', '🤝'], q6: ['🐉', '📘', '🖼️', '🚜'], q7: ['🧱', '🎨', '🧪', '🚲'], q8: ['🥇', '🤲', '🎤', '💡'],
+  q9: ['🔧', '🔩', '✨', '📝'], q10: ['🙋', '👫', '👀', '🏃'], q11: ['🔄', '🪜', '👥', '🗣️'], q12: ['🔁', '⚖️', '👏', '🚶'], q13: ['🌲', '🏊', '✂️', '🎬'], q14: ['🤗', '🦸', '❓', '🛠️'],
+  q15: ['🧳', '🗺️', '👗', '🚪'], q16: ['🏗️', '🗂️', '🎁', '🔍'] };
+const PIC_Q = { q1: 1, q2: 2 };
+// Инфо-экран между блоками вопросов
+function info(n, go) {
+  let r0 = null;
+  if (n === 2) { try { r0 = score(st.answers, st.sliders); } catch { r0 = null; } }
+  const two = n === 2 && r0 && r0.primary;
+  screen(`<div class="info-scr"><div class="info-ic" aria-hidden="true">${two ? ICON[r0.primary] : '🧩'}</div><h1 class="qtitle">${esc(two ? BT.info2.t(typeName(r0.primary)) : BT.info1.t)}</h1>${two ? `<p class="lead">${esc(D.types[r0.primary].tagline)}.</p>` : ''}<p class="muted">${esc(two ? BT.info2.p : BT.info1.p)}</p></div><div class="grow"></div><button class="btn" data-act="go">${esc(BT.next)}</button>`, { go });
+}
+// После анкеты: что беспокоит → сбор плана с двумя вопросами → email по желанию → результат
+function pre() {
+  set({ step: 'pre' });
+  const stage = st.pre || 'worry';
+  if (stage === 'build') return build();
+  if (stage === 'ready') return ready();
+  const sel = new Set(st.worries || []);
+  screen(`<h1 class="qtitle">${esc(BT.worryQ)}</h1><p class="muted">${esc(BT.worryLead)}</p>
+    <div class="opts multi emo">${WORRY.map((k) => `<button class="opt${sel.has(k) ? ' sel' : ''}" data-act="tog" data-k="${k}"><i class="em" aria-hidden="true">${WORRY_EM[k]}</i><span>${esc(BT.worries[k])}</span></button>`).join('')}</div>
+    <div class="grow"></div><button class="btn" data-act="go">${esc(BT.next)}</button>`, {
+    tog: (b0) => { const b = b0.closest('.opt') || b0; const k = b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.classList.toggle('sel', sel.has(k)); set({ worries: [...sel] }); },
+    go: () => { set({ worries: [...sel], pre: 'build' }); pre(); },
+  });
+}
+function build() {
+  const age = st.intro.age || '6-8';
+  const stepOn = (n, w) => { const li = app.querySelector(`.bsteps li[data-n="${n}"]`); if (li) li.classList.add('on'); const bp = app.querySelector('[data-el=bp]'); if (bp) bp.style.width = `${w}%`; };
+  const ask = (q) => { const el = app.querySelector('[data-el=bq]'); if (!el) return; el.innerHTML = `<h2 class="bq-t">${esc(q === 'mins' ? BT.minsQ : BT.whenQ)}</h2><div class="opts">${(q === 'mins' ? BT.mins : BT.when).map((x, n) => `<button class="opt" data-act="bpick" data-q="${q}" data-n="${n}">${esc(x)}</button>`).join('')}</div>`; };
+  screen(`<div class="build"><h1 class="qtitle">${esc(BT.buildTitle)}</h1><div class="progress big"><i data-el="bp" style="width:8%"></i></div>
+    <ul class="bsteps">${BT.buildSteps.map((x, n) => `<li data-n="${n}">${esc(typeof x === 'function' ? x(age) : x)}</li>`).join('')}</ul><div data-el="bq" class="bq"></div></div>`, {
+    bpick: (b) => {
+      const n = Number(b.dataset.n);
+      if (b.dataset.q === 'mins') { set({ mins: n }); stepOn(1, 66); const el = app.querySelector('[data-el=bq]'); if (el) el.innerHTML = ''; setTimeout(() => ask('when'), 700); return; }
+      set({ when: n }); stepOn(2, 100); const el = app.querySelector('[data-el=bq]'); if (el) el.innerHTML = '';
+      setTimeout(() => { if (st.step === 'pre') { set({ pre: 'ready' }); pre(); } }, 1100);
+    },
+  });
+  setTimeout(() => { stepOn(0, 33); ask('mins'); }, 900);
+}
+function ready() {
+  screen(`<div class="info-scr"><div class="info-ic" aria-hidden="true">✅</div><h1 class="qtitle">${esc(BT.readyTitle)}</h1><p class="muted">${esc(BT.readySub)}</p></div>
+    <input class="field" type="email" inputmode="email" autocomplete="email" data-el="lead" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(T.pay.emailPh)}">
+    <label class="check lead-check"><input type="checkbox" data-el="leadok"${st.leadOk ? ' checked' : ''}><span>${esc(BT.readyCheck)}</span></label>
+    <div class="grow"></div><button class="btn" data-act="go">${esc(BT.readyBtn)}</button>`, {
+    go: () => {
+      const v = app.querySelector('[data-el=lead]').value.trim().slice(0, 120);
+      if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { toast(BT.readyBad); return; }
+      set({ email: v || st.email || '', leadOk: !!(v && app.querySelector('[data-el=leadok]').checked), pre: 'done' });
+      result_();
+    },
+  });
+}
+// Колесо цены первого платежа: доля сектора (в процентах круга) и скидка от обычной цены первого платежа.
+// Сектор выбирается случайным углом, поэтому шанс каждой цены равен его доле: 50% без скидки, 30% −3, 15% −5, 5% −7.
+const WHEEL = [[25, 0, '#6a4df5'], [15, 3, '#19a37a'], [15, 5, '#f08a24'], [25, 0, '#8f6bff'], [15, 3, '#2bb58c'], [5, 7, '#e0457b']];
+const wheelPrice = (off) => Math.round((PRICE.first - off) * 100) / 100;
+function wheelHtml() {
+  let acc = 0; const stops = []; const labels = [];
+  for (const [share, off, color] of WHEEL) {
+    const a0 = acc * 3.6, a1 = (acc + share) * 3.6; stops.push(`${color} ${a0}deg ${a1}deg`);
+    labels.push(`<span style="transform:translate(-50%,-50%) rotate(${(a0 + a1) / 2}deg) translateY(-84px) rotate(90deg)">${esc(money(wheelPrice(off)))}</span>`);
+    acc += share;
+  }
+  const done = st.wheel;
+  return `<div class="wheel-box" data-el="wheelbox"><h2>${esc(BT.wheelTitle)}</h2><p class="muted small">${esc(BT.wheelSub)}</p>
+    <div class="wheel-wrap"><i class="wheel-pin" aria-hidden="true"></i><div class="wheel" data-el="wheel" style="background:conic-gradient(${stops.join(',')});${done ? `transform:rotate(${-done.a}deg);transition:none` : ''}">${labels.join('')}</div></div>
+    ${done ? `<p class="wheel-won"><b>${esc(BT.wheelWon(money(done.price)))}</b><br><span class="small muted">${esc(BT.wheelKeep)}</span></p>` : `<button class="btn" data-act="spin">${esc(BT.wheelBtn)}</button><p class="small muted center">${esc(BT.wheelOdds)}</p>`}</div>`;
+}
+function spin(btn) {
+  if (st.wheel || btn.disabled) return;
+  btn.disabled = true;
+  let rnd = Math.random();
+  try { const u = new Uint32Array(1); crypto.getRandomValues(u); rnd = u[0] / 4294967296; } catch { /* остаётся Math.random */ }
+  const a = rnd * 360; let acc = 0, off = 0;
+  for (const [share, o] of WHEEL) { acc += share * 3.6; if (a < acc) { off = o; break; } }
+  const el = app.querySelector('[data-el=wheel]');
+  if (el) el.style.transform = `rotate(${360 * 5 - a}deg)`;
+  setTimeout(() => { set({ wheel: { a: Math.round(a * 10) / 10, price: wheelPrice(off) } }); if (st.step === 'result') { resultBeta(); const pc = app.querySelector('[data-el=wheelbox]'); if (pc) pc.scrollIntoView({ block: 'start' }); } }, 4300);
+}
+// Смена варианта перерисовывает экран, но оставляет человека у блока цены
+function pickVariant(v) { if ((st.variant || 'sub') === v) return; set({ variant: v }); resultBeta(); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ block: 'start' }); }
+function resultBeta(note = '') {
+  const r = st.result;
+  set({ step: 'result' });
+  offerDeadline(true);
+  const P = T.pay, on = discountOn(), d = offerDeadline();
+  const once = st.variant === 'once';
+  const won = on && st.wheel ? st.wheel.price : null;
+  const first = won || firstPrice();
+  const struck = once ? (won && won < PRICE.first ? PRICE.first : null) : (on ? PRICE.regular : null);
+  const off = struck ? Math.round((1 - first / struck) * 100) : 0;
+  const renewAt = Date.now() + SUB.periodDays * DAY;
+  const xr = D.report[r.primary], ageR = st.intro.age || '6-8';
+  const plan = (xr.planAge || {})[ageR] || xr.plan;
+  const card = D.cards.find((c) => c.scale === r.primary);
+  const worries = (st.worries || []).filter((k) => BT.cover[k]);
+  const rateMsg = () => (st.rate ? `<p class="small rate-msg">${esc(st.rate >= 4 ? BT.rateHigh : BT.rateLow)}</p>` : '');
+  screen(`${typeCard(r)}
+    <p class="lead ph-no-capture">${esc(fill(xr.about))}</p>
+    <h2 class="sec-title">${esc(T.result.top)}</h2>
+    <div class="mbars ph-no-capture">${r.order.slice(0, 3).map((k) => bar(k, r.percent[k])).join('')}</div>
+    <div class="rate" data-el="rate"><b>${esc(BT.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(BT.rateLo)}</span><span>${esc(BT.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
+    <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
+    <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
+    ${worries.length ? `<div class="cover"><b class="pv-title">${esc(BT.coverTitle(worries.length))}</b><ul class="points checks-list">${worries.map((k) => `<li><span><b>${esc(BT.worries[k])}.</b> ${esc(BT.cover[k])}.</span></li>`).join('')}</ul></div>` : ''}
+    <ol class="plan weeks ph-no-capture"><li>${esc(plan[0])}</li>${plan.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ol>
+    ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
+    <div class="now-later"><div><b>${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+    <div class="inside"><b class="pv-title">${esc(BT.insideTitle)}</b><ul class="points locked-list">${BT.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    ${on ? wheelHtml() : ''}
+    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(P.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(P.timer(mmss(d - Date.now())))}</div>` : `<div class="timer over">${esc(P.timerOver)}</div>`}
+      <b class="pv-title">${esc(BT.pickTitle)}</b>
+      <div class="plans">
+        <button class="plan-opt${once ? '' : ' sel'}" data-act="vsub"><span><b>${esc(BT.varSub)}</b><small>${esc(BT.planSubD)}</small></span><em>${on ? `<s>${esc(money(PRICE.regular))}</s>` : ''}<b>${esc(money(first))}</b><small>${esc(P.firstLabel(SUB.periodDays))}</small></em></button>
+        <button class="plan-opt${once ? ' sel' : ''}" data-act="vonce"><span><b>${esc(BT.varOnce)}</b><small>${esc(BT.planOnceD)}</small></span><em><b>${esc(money(first))}</b><small>${esc(BT.onceLabel)}</small></em></button>
+      </div>
+      <p class="renew">${esc(once ? BT.onceNote : P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}</p>
+      <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
+      <p class="fine consent-line">${esc(once ? BT.onceFine(money(first)) : P.fine(money(first), money(PRICE.regular), SUB.periodDays))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <button class="btn" data-act="pay">${esc(once ? BT.onceCta(money(first)) : P.cta(money(first)))}</button>
+      <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
+      <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
+    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.filter((_, i) => !(once && i === 0)).map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
+    <p class="fine">${esc(D.disclaimer)}</p>
+    ${legalLinks()}</div>
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>
+    <div class="sticky-pay" data-el="sticky"><span><b>${esc(XT.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(XT.stickyBtn)}</button></div>`, {
+    vsub: () => pickVariant('sub'),
+    vonce: () => pickVariant('once'),
+    tocard: () => { const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    rate: (b) => { set({ rate: Number(b.dataset.n) }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
+    spin: (b) => spin(b),
+    toprice: () => { const c = app.querySelector(st.wheel || !on ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    pay: () => {
+      const emailEl = app.querySelector('[data-el=email]');
+      const email = emailEl.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
+      const now = Date.now();
+      set({ email, sub: { status: 'active', startedAt: now, paidUntil: now + 30 * DAY, test: true } }); // тестовая версия: без списания, сразу показываем платный отчёт
+      report(); toast(BT.testPaid);
+    },
+    again: () => retake(),
+  });
+  const emailEl = app.querySelector('[data-el=email]');
+  if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
+  const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
+  if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
+  if (on) timer = setInterval(() => {
+    const left = d - Date.now();
+    const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = P.timer(mmss(left));
+    const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
+    if (left <= 0) { clearInterval(timer); if (st.step === 'result') resultBeta(); }
+  }, 1000);
 }
 function retake() {
   const keep = { sub: st.sub, subToken: st.subToken, email: st.email, orderId: st.orderId, payAmount: st.payAmount, done: st.done, doneFor: st.doneFor,
@@ -478,6 +652,7 @@ function cancelForm() {
 function route() {
   if (subActive()) return st.step === 'daily' ? daily() : st.step === 'manage' ? manage() : report();
   if (st.step === 'quiz') return quiz();
+  if (BETA && st.step === 'pre' && st.result) return pre();
   if (st.result && st.step !== 'landing') return result_(); // в т.ч. подписка закончилась: показываем результат и оплату, а не первый экран
   return landing();
 }
@@ -498,8 +673,7 @@ async function boot() {
   document.documentElement.lang = T.lang;
   screen('<div class="center calc"><div class="spinner"></div></div>');
   try { D = await loadData(); } catch { screen('<p class="center">Please reload the page.</p>'); return; }
-  initConsent();
-  localizeConsent();
+  if (!BETA) { initConsent(); localizeConsent(); }
 
   // Проверка экранов после оплаты без денег: только на localhost (?demo=paid)
   if (LOCAL && params.get('demo') === 'paid' && st.result) { const now = Date.now(); set({ sub: { status: 'active', startedAt: now - (Number(params.get('day')) || 0) * DAY, paidUntil: now + 30 * DAY, test: true } }); }
