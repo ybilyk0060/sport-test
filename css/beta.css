@@ -128,3 +128,4 @@ ol.plan li { background: var(--bg); border-radius: 14px; padding: 12px 14px; dis
 .ex-row figure { margin: 0; display: grid; gap: 4px; }
 .ex-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 30%; border-radius: 12px; background: #fff; }
 .ex-row figcaption { font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
+.ex-row figure { min-width: 0; } .ex-row figcaption { font-size: 12px; }
