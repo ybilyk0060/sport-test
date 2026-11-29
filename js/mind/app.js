@@ -4,15 +4,15 @@
 // Имя ребёнка никуда не отправляется: оно остаётся в localStorage и подставляется в текст на устройстве.
 // События аналитики идут с префиксом mind_ (воронка теста спорта не смешивается), см. analytics.js.
 
-import { CONFIG } from '../config.js?v=466a2a2-mx0vex7n';
-import { payment, newOrderId, loadPaddle } from '../payment.js?v=466a2a2-mx0vex7n';
-import { track as trackRaw, state as visitor } from '../store.js?v=466a2a2-mx0vex7n';
-import { initConsent, sendLead, screenView } from '../analytics.js?v=466a2a2-mx0vex7n';
-import * as subapi from '../subapi.js?v=466a2a2-mx0vex7n';
-import { UI } from './texts.js?v=466a2a2-mx0vex7n';
-import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=466a2a2-mx0vex7n';
-import { X } from './extra.js?v=466a2a2-mx0vex7n';
-import { B } from './beta.js?v=466a2a2-mx0vex7n';
+import { CONFIG } from '../config.js?v=d769a1e-mx1vpk2f';
+import { payment, newOrderId, loadPaddle } from '../payment.js?v=d769a1e-mx1vpk2f';
+import { track as trackRaw, state as visitor } from '../store.js?v=d769a1e-mx1vpk2f';
+import { initConsent, sendLead, screenView } from '../analytics.js?v=d769a1e-mx1vpk2f';
+import * as subapi from '../subapi.js?v=d769a1e-mx1vpk2f';
+import { UI } from './texts.js?v=d769a1e-mx1vpk2f';
+import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=d769a1e-mx1vpk2f';
+import { X } from './extra.js?v=d769a1e-mx1vpk2f';
+import { B } from './beta.js?v=d769a1e-mx1vpk2f';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -42,7 +42,7 @@ const LANG = pickLang();
 const T = UI[LANG];
 const XT = X[LANG];
 const BT = B[LANG];
-const loadData = () => (LANG === 'de' ? import('./data-de.js?v=466a2a2-mx0vex7n') : LANG === 'fr' ? import('./data-fr.js?v=466a2a2-mx0vex7n') : LANG === 'ru' ? import('./data-ru.js?v=466a2a2-mx0vex7n') : import('./data-en.js?v=466a2a2-mx0vex7n')).then((m) => m.default);
+const loadData = () => (LANG === 'de' ? import('./data-de.js?v=d769a1e-mx1vpk2f') : LANG === 'fr' ? import('./data-fr.js?v=d769a1e-mx1vpk2f') : LANG === 'ru' ? import('./data-ru.js?v=d769a1e-mx1vpk2f') : import('./data-en.js?v=d769a1e-mx1vpk2f')).then((m) => m.default);
 let D = null;
 
 // --- Валюта и цены: en → USD, de и fr → EUR. Проверка: ?cur=USD|EUR ---
