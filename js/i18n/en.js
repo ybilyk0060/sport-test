@@ -64,6 +64,8 @@ export default {
     allowHint: 'Tap “Allow” when your phone asks about the camera.',
     switch: 'Switch camera',
     frameTitle: 'Step back until your whole body is in view',
+    setupTitle: 'Set up the phone',
+    setupSteps: ['Lean the phone against a wall or a chair, screen facing the room', 'Your child steps back 2–3 steps', 'The test starts by itself once we see them head to toe'],
     frameHead: 'Head',
     frameFeet: 'Feet',
     frameOk: 'Great! Hold still',

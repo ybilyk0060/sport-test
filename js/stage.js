@@ -138,7 +138,7 @@ export async function startStage({ done, exit, list = null, mode = 'live' }) {
   if (!alive) return;
   track('stage_ready', { ms: Math.round(performance.now() - t0) });
   setState({ fallback: false });
-  await framing();
+  await framing(true);
   if (!alive) return;
   track('test_start', { mode, age: state.quiz.age });
   const results = [];
@@ -158,16 +158,21 @@ function finish(results, mode) {
 }
 
 // Проверка: голова и стопы в кадре
-function framing() {
+// first — первая проверка сразу после разрешения камеры: телефон ещё в руке у родителя. Первые SETUP_MS, пока в кадре никого нет,
+// показываем спокойную карточку «как поставить телефон», а не «не вижу вас» (29.11: 3 из 8 разрешивших камеру закрыли экран за 2–10 с).
+const SETUP_MS = 15000;
+function framing(first = false) {
   return new Promise((resolve) => {
     hud.innerHTML = `${topBar('')}<div class="frame-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="glass-card frame-card"><p class="fc-title">${esc(T.cam.frameTitle)}</p><p class="fc-msg" data-el="msg"></p>
-        <div class="checks"><span class="chk" data-el="head">${esc(T.cam.frameHead)}</span><span class="chk" data-el="feet">${esc(T.cam.frameFeet)}</span></div>
+      <div class="glass-card frame-card"><p class="fc-title" data-el="title">${esc(T.cam.frameTitle)}</p><p class="fc-msg" data-el="msg"></p>
+        <ol class="fc-steps" data-el="setup" hidden>${(T.cam.setupSteps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        <div class="checks" data-el="checks"><span class="chk" data-el="head">${esc(T.cam.frameHead)}</span><span class="chk" data-el="feet">${esc(T.cam.frameFeet)}</span></div>
         <button class="glass-btn wide" data-act="start-anyway" hidden>${esc(T.cam.startAnyway)}</button></div>`;
     const msg = $('[data-el=msg]', hud), head = $('[data-el=head]', hud), feet = $('[data-el=feet]', hud);
-    let okSince = null, doneFlag = false, lastHint = 0;
+    const title = $('[data-el=title]', hud), setupEl = $('[data-el=setup]', hud), checks = $('[data-el=checks]', hud);
+    let okSince = null, doneFlag = false, lastHint = 0, setup = first && !!T.cam.setupTitle, setupShown = null;
     const t0 = performance.now();
-    const coach = createVisCoach({ video, track, where: 'framing', text: visText, show: () => {}, say: (k) => { if (performance.now() - t0 > 4500) sayVis(k); } });
+    const coach = createVisCoach({ video, track, where: 'framing', text: visText, show: () => {}, say: (k) => { if (!setup && performance.now() - t0 > 4500) sayVis(k); } });
     const end = (how) => { if (doneFlag) return; doneFlag = true; if (stopLoop) { stopLoop(); stopLoop = null; } track('framing_ok', { how, ms: Math.round(performance.now() - t0), fps: poseStatus.fps }); resolve(); };
     hud.onclick = (e) => { const a = e.target.closest('[data-act]'); if (!a) return; if (a.dataset.act === 'start-anyway') end('manual'); if (a.dataset.act === 'switch-cam') switchCamera(); };
     stopLoop = frameLoop(video, (lm) => {
@@ -176,11 +181,19 @@ function framing() {
       head.classList.toggle('ok', c.head); feet.classList.toggle('ok', c.feet);
       hud.querySelector('.frame-card').classList.toggle('ok', c.ok);
       const vp = coach.frame(lm);
+      // Карточка установки: пока никого не видно и не вышло время. Как только человек появился в кадре — обычные подсказки.
+      if (setup && (c.body || performance.now() - t0 > SETUP_MS)) setup = false;
+      if (setup !== setupShown) {
+        setupShown = setup;
+        title.textContent = setup ? T.cam.setupTitle : T.cam.frameTitle;
+        setupEl.hidden = !setup; msg.hidden = setup; checks.hidden = setup;
+        if (first) track(setup ? 'setup_card_shown' : 'setup_card_end', { ms: Math.round(performance.now() - t0) });
+      }
       msg.textContent = c.ok ? T.cam.frameOk : vp && visText(vp) ? visText(vp) : !c.body ? T.cam.frameNoBody : !c.head ? T.cam.frameNoHead : T.cam.frameNoFeet;
       const now = performance.now();
       if (c.ok) { okSince = okSince ?? now; if (now - okSince > 1000) end('auto'); } else okSince = null; // «Чудово!» звучит в начале вступления первого упражнения одной очередью, чтобы не перебить инструкцию
       // Голосовые подсказки кадра — viscoach (темно, свет сзади, не видно, далеко/близко, ноги/голова), после вступления
-      if (now - t0 > 8000) $('[data-act=start-anyway]', hud).hidden = false;
+      if (!setup && now - t0 > (first ? SETUP_MS : 8000)) $('[data-act=start-anyway]', hud).hidden = false;
     });
   });
 }
@@ -428,6 +441,9 @@ function showBlocked(kind) {
   const fb = `<div class="box"><button class="btn line" data-act="fallback">${esc(B.fallbackCta)}</button><p class="small muted center">${esc(B.fallbackNote)}</p></div>`;
 
   const tooOld = kind === 'oldos' || (kind === 'model' && !poseSupported());
+  // Переход в Safari по схеме x-safari-https работает с iOS 17. На iOS 16 кнопка «Открыть в Safari» не делает ничего
+  // (29.11: её нажали 7 раз подряд) — там главное действие «скопировать ссылку», как в TikTok.
+  const oldIos = env.platform === 'ios' && parseInt(env.osVersion, 10) > 0 && parseInt(env.osVersion, 10) < 17;
   if (tooOld) {
     // Старая система: повтор и другой браузер не помогут. Ответы едут в ссылке — открыть на другом телефоне или после обновления.
     head = `<h1 class="rtitle">${esc(B.oldTitle)}</h1><p>${esc(env.platform === 'ios' ? B.oldLeadIos : B.oldLead)}</p>`;
@@ -437,7 +453,7 @@ function showBlocked(kind) {
     head = `<h1 class="rtitle">${esc(B.openChromeTitle)}</h1><p>${esc(B.openChromeLead)}</p>`;
     body = `<a class="btn" data-act="open-chrome" href="${esc(chromeIntentUrl(link))}">${esc(B.openChrome)}</a><p class="small muted center">${esc(B.openManual)}</p><button class="btn ghost" data-act="copy">${esc(B.copyLink)}</button>${fb}`;
     track('open_in_chrome_shown', { kind });
-  } else if (env.inApp && env.platform === 'ios' && !['Instagram', 'Facebook', 'Messenger'].includes(env.app)) {
+  } else if (env.inApp && env.platform === 'ios' && ((oldIos && kind !== 'denied') || !['Instagram', 'Facebook', 'Messenger'].includes(env.app))) {
     // TikTok и др.: переход в Safari по схеме не работает (проверено Юрием 25.11), меню «Открыть в браузере» нет.
     // Главное действие — скопировать ссылку с ответами и открыть её в Safari. Запасной путь «записать видео» здесь тоже не работает — не показываем.
     head = `<h1 class="rtitle">${esc(B.copyTitle)}</h1><p>${esc(B.copyLead)}</p>`;
@@ -451,7 +467,7 @@ function showBlocked(kind) {
       // Прогон рекламы 27.11: в Facebook/Instagram отказали в камере и ушли с экрана «откройте в Safari». Отказ чаще случайный:
       // главное действие — спокойно попробовать ещё раз (перезагрузка, ответы сохранены), Safari — запасной путь.
       head = `<h1 class="rtitle">${esc(B.deniedTitle)}</h1><p>${esc(B.retryLead)}</p>`;
-      body = `${reload}<a class="btn line" data-act="open-safari" href="${esc(safariUrl(link))}">${esc(B.openSafari)}</a><details class="box"><summary class="small"><b>${esc(B.stillBlocked)}</b></summary>${steps(B.howIosInApp(env.app || 'Instagram'))}</details>`;
+      body = `${reload}${oldIos ? `<button class="btn line" data-act="copy">${esc(B.copyLink)}</button>` : `<a class="btn line" data-act="open-safari" href="${esc(safariUrl(link))}">${esc(B.openSafari)}</a>`}<details class="box"><summary class="small"><b>${esc(B.stillBlocked)}</b></summary>${steps(B.howIosInApp(env.app || 'Instagram'))}</details>`;
     } else body = `<a class="btn" data-act="open-safari" href="${esc(safariUrl(link))}">${esc(B.openSafari)}</a><p class="small muted center">${esc(B.openManual)}</p><button class="btn ghost" data-act="copy">${esc(B.copyLink)}</button>`;
     track('open_in_safari_shown', { kind });
   } else if (kind === 'denied') {

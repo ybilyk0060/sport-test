@@ -63,6 +63,8 @@ export default {
     allowHint: 'Tippen Sie auf „Erlauben“, wenn das Handy nach der Kamera fragt.',
     switch: 'Kamera wechseln',
     frameTitle: 'Zurückgehen, bis der ganze Körper im Bild ist',
+    setupTitle: 'Handy aufstellen',
+    setupSteps: ['Handy an eine Wand oder einen Stuhl lehnen, Bildschirm zum Raum', 'Ihr Kind geht 2–3 Schritte zurück', 'Der Test startet von selbst, sobald es von Kopf bis Fuß zu sehen ist'],
     frameHead: 'Kopf',
     frameFeet: 'Füße',
     frameOk: 'Super! Stillhalten',
