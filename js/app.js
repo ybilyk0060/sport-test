@@ -18,6 +18,8 @@ import { initConsent, sendLead } from './analytics.js?v=f112d5c-mx1k45r5';
 import * as subapi from './subapi.js?v=f112d5c-mx1k45r5';
 import { drawShareCard } from './sharecard.js?v=f112d5c-mx1k45r5';
 import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=f112d5c-mx1k45r5';
+import * as FT_EN from './beta/texts-en.js?v=f112d5c-mx1k45r5';
+import * as FT_DE from './beta/texts-de.js?v=f112d5c-mx1k45r5';
 
 const env = detectEnv();
 const app = document.getElementById('app');
@@ -372,9 +374,11 @@ function subActive() { return !!(state.sub && Date.now() < state.sub.paidUntil);
 function startSub(orderId) {
   const now = Date.now();
   setState({ paid: true, paidAt: now, orderId, sub: { status: 'active', startedAt: now, paidUntil: now + SUB.periodDays * DAY, orderId, test: !!payment.isTest }, workouts: state.workouts || [] });
-  track('paid', { provider: payment.name, amount: firstPrice(), currency: CUR, plan: 'sub', test: !!payment.isTest, order: orderId });
+  // Сумма и валюта — как при нажатии «Оплатить» (новая воронка: цена с колеса), иначе цена прежнего пейвола
+  const amount = state.payAmount || firstPrice(), cur = state.payCurrency || CUR;
+  track('paid', { provider: payment.name, amount, currency: cur, plan: 'sub', test: !!payment.isTest, order: orderId });
   if (subapi.subOn() && state.email) {
-    subapi.activate({ orderRef: orderId, email: state.email, currency: CUR, first: firstPrice(), regular: PRICE.regular, quiz: state.quiz, results: state.results, test: !!payment.isTest, lang: LANG })
+    subapi.activate({ orderRef: orderId, email: state.email, currency: cur, first: amount, regular: PRICE.regular, quiz: state.quiz, results: state.results, test: !!payment.isTest, lang: LANG })
       .then((r) => { setState({ subToken: r.token, sub: { ...subapi.fromServer(r.sub), orderId } }); track('sub_server', { ok: true }); })
       .catch(() => track('sub_server', { ok: false }));
   }
@@ -475,6 +479,7 @@ function fullReport(justPaid = false) {
     <section class="sports-open"><h2 class="sec-title">${esc(P.sportsTitle)}</h2>
       ${sports.map((x, i) => `<div class="sport-row"><span class="n">${i + 1}</span><div><b>${esc(P.sports[x.sport].name)}</b><span class="small muted">${esc(P.sports[x.sport].ex)}</span><span class="conf c-${x.confidence}">${esc(P.confidence[x.confidence])}</span><span class="small">${x.reasons.slice(0, 2).map((r) => esc(P.reasons[r] || r)).join(' · ')}</span></div></div>`).join('')}
       <p class="small muted">${esc(P.sportsNote)}</p>${tip ? `<p class="tip">${esc(P[tip])}</p>` : ''}</section>
+    ${funnelPlan(profile, sports)}
     ${appsBlock()}
     ${pb.card}
     ${growthBlock(profile)}
@@ -506,6 +511,39 @@ function fullReport(justPaid = false) {
   drawShareCard(cv, profile, T);
   function download(blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'profile.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   if (!state.reportTracked) { track('report_shown'); setState({ reportTracked: true }); }
+}
+
+// Новая воронка позволяет оплатить до упражнений: тогда сначала упражнения, затем расчёт (testDone) и отчёт с программой
+function paidTest(justPaid = false) {
+  setState({ step: 'paidtest' });
+  const P = T.paidTest;
+  screen(`<div class="grow"></div>${justPaid ? `<p class="tip">${esc(T.report.paidOk)}</p>` : ''}<h1 class="rtitle">${esc(P.title)}</h1><p>${esc(P.lead)}</p>
+    <div class="prep-demo"><video src="assets/landing/hero-moves.mp4#t=0.1" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video></div>
+    <p class="small muted">${esc(P.note)}</p><div class="grow"></div>
+    <button class="btn" data-act="cam">${esc(P.btn)}</button>
+    <div class="sub-foot"><span>${esc(subLine())}</span><button class="link" data-act="manage">${esc(T.sub.manage)}</button></div>`, {
+    cam: () => { app.onclick = null; track('paidtest_start'); runStage({ done: testDone, exit: () => paidTest() }, () => paidTest()); },
+    manage: () => manageSub(),
+  });
+  prefetchPose();
+  if (!state.paidTestTracked) { track('paidtest_shown'); setState({ paidTestTracked: true }); }
+}
+// Оплата не завершилась у покупателя новой воронки (без результатов упражнений): обратно к её экрану цены
+function backToFunnel() { setState({ step: 'funnel' }); location.replace(location.pathname); }
+
+// План новой воронки (недели, день 1, чек-лист) в отчёте после оплаты — то, что обещал её экран цены
+const FUNNEL_Q = { legs: 'strength', arms: 'strength', core: 'strength', symmetry: 'balance' };
+function funnelPlan(profile, sports) {
+  const F = { en: FT_EN, de: FT_DE }[LANG];
+  if (!F || !state.funnel || !sports.length) return '';
+  const X = F.TX, nm = (k) => (LANG === 'de' ? F.SPORTS[k].name : F.SPORTS[k].name.toLowerCase());
+  const weeks = X.weeks(nm(sports[0].sport), nm((sports[1] || sports[0]).sport));
+  const q = FUNNEL_Q[profile.strongest] || profile.strongest;
+  const d1 = F.DAY1[q] || F.DAY1.balance;
+  return `<section class="fplan fv2"><h2 class="sec-title">${esc(X.paidTitle)}</h2>
+    <ol class="plan weeks">${weeks.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ol>
+    <div class="day1"><span class="tag">${esc(X.day1)}</span><b>${esc(d1[0])}</b><p>${esc(d1[1])}</p></div>
+    <details class="sec"><summary>${esc(X.checklistTitle)}</summary><ul class="checks-list">${X.checklist.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details></section>`;
 }
 
 // Повторный тест: подписка и выполненные тренировки сохраняются, квиз и результаты — заново
@@ -579,7 +617,7 @@ function boot() {
       const s = r.sub;
       setState({ subToken: token, sub: subapi.fromServer(s), paid: true, quiz: s.quiz || state.quiz, results: s.results || state.results, workouts: Array.isArray(s.workouts) && s.workouts.length ? s.workouts : (state.workouts || []), step: 'report' });
       track('sub_restored');
-      return fullReport();
+      return state.results ? fullReport() : paidTest();
     }).catch(() => landing());
     return;
   }
@@ -609,23 +647,25 @@ function boot() {
         startSub(orderId);
         return fullReport(true);
       }
+      if (ok) { startSub(orderId); return paidTest(true); }
       track('pay_cancelled', { provider: payment.name });
-      return state.results ? result(T.paywall.cancelled) : landing();
+      return state.funnel ? backToFunnel() : state.results ? result(T.paywall.cancelled) : landing();
     });
     return;
   }
   if (ret.status) {
     cleanUrl();
-    if (ret.status === 'paid' && state.orderId && ret.orderId === state.orderId && state.results) {
+    if (ret.status === 'paid' && state.orderId && ret.orderId === state.orderId) {
       startSub(state.orderId);
-      return fullReport(true);
+      return state.results ? fullReport(true) : paidTest(true);
     }
     track('pay_cancelled', { provider: payment.name });
-    return result(T.paywall.cancelled);
+    return state.funnel ? backToFunnel() : state.results ? result(T.paywall.cancelled) : landing();
   }
   track('open', { ref: document.referrer ? new URL(document.referrer).hostname : '', utm: params.get('utm_source') || '' });
   // Продолжаем с места остановки (обновление страницы, возврат из другого приложения)
   if (subActive() && state.results) return state.step === 'manage' ? manageSub() : fullReport();
+  if (subActive()) return paidTest();
   if (state.results && ['calc', 'result', 'report', 'manage'].includes(state.step)) return result();
   if (state.step === 'prep' && state.quiz.age) return prep();
   if (state.step === 'quiz') return quiz(Math.min(state.quizIndex || 0, QUIZ.length - 1));

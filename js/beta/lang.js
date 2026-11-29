@@ -1,6 +1,9 @@
-// Язык тестовой воронки: ?lang=en|de|ru (запоминается), иначе язык браузера (de → немецкий, ru/uk → русский), иначе английский.
-export const LANGS = ['en', 'de', 'ru'];
-const KEY = 'sporttest.beta.lang';
+// Язык новой воронки.
+// Основной сайт (kids-test.com, Юрий 29.11 «переноси»): английский и немецкий, выбор как в js/i18n/index.js (?lang, sporttest.lang, язык браузера).
+// Тестовая версия (/beta/): ещё русский, свой ключ выбора.
+export const LIVE = typeof location === 'undefined' || !/\/beta\//.test(location.pathname);
+export const LANGS = LIVE ? ['en', 'de'] : ['en', 'de', 'ru'];
+const KEY = LIVE ? 'sporttest.lang' : 'sporttest.beta.lang';
 function pick() {
   let q = null;
   try { q = new URLSearchParams(location.search).get('lang'); } catch { /* без адреса — тесты */ }
@@ -10,7 +13,7 @@ function pick() {
   for (const l of list) {
     const c = String(l || '').slice(0, 2).toLowerCase();
     if (c === 'de') return 'de';
-    if (c === 'ru' || c === 'uk') return 'ru';
+    if ((c === 'ru' || c === 'uk') && LANGS.includes('ru')) return 'ru';
     if (c === 'en') return 'en';
   }
   return 'en';

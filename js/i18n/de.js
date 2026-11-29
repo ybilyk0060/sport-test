@@ -344,6 +344,13 @@ export default {
     payError: 'Die Zahlung konnte nicht geöffnet werden. Internet prüfen und erneut versuchen.',
   },
 
+  // Neuer Ablauf: vor den Übungen bezahlt — Bericht und Programm entstehen aus den Bewegungen, daher zuerst die Übungen
+  paidTest: {
+    title: 'Danke! Ihr Plan ist freigeschaltet',
+    lead: 'Bericht und Trainingsprogramm entstehen aus den Bewegungen Ihres Kindes. Holen Sie Ihr Kind dazu: 5 kurze Übungen vor der Handykamera, etwa 3 Minuten.',
+    btn: 'Kind holen und starten',
+    note: 'Sie brauchen 2 × 2 m Platz und das Handy an eine Wand gelehnt. Das Video bleibt auf Ihrem Handy.',
+  },
   sub: {
     active: 'Abo aktiv',
     nextCharge: (date, price) => `Nächste Abbuchung am ${date}: ${price}`,

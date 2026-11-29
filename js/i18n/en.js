@@ -345,6 +345,13 @@ export default {
     payError: 'Couldn’t open payment. Check your internet and try again.',
   },
 
+  // Новая воронка: оплатили до упражнений — отчёт и программа строятся по движениям, поэтому сначала упражнения
+  paidTest: {
+    title: 'Thank you! Your plan is unlocked',
+    lead: 'Your child’s report and training program are built from how they move. Call your child: 5 short exercises in front of the phone camera, about 3 minutes.',
+    btn: 'Call your child and start',
+    note: 'You need 6×6 ft (2×2 m) of space and the phone propped against a wall. Video never leaves your phone.',
+  },
   sub: {
     active: 'Subscription active',
     nextCharge: (date, price) => `Next charge on ${date}: ${price}`,
