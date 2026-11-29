@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { profile, sports, refine, measuredOf } from '../js/beta/scoring.js';
 import { buildProfile } from '../js/scoring.js';
-import { QUIZ, QUAL, SPORTS, WHY, DAY1, COVER, WORRIES } from '../js/beta/texts.js';
+import { QUIZ, QUAL, SPORTS, WHY, DAY1, COVER, WORRIES, ALL } from '../js/beta/texts.js';
 
 const qs = QUIZ.filter((q) => q.id);
 assert.equal(qs.length, 16, 'вопросов 16');
@@ -37,4 +37,11 @@ const res = [{ key: 'balance_r', done: 15, target: 15, metrics: { sway: 0.03 } }
 const live = buildProfile(res, '6-8');
 const r2 = refine({ age: '6-8' }, live.qualities);
 assert.ok(r2.measured.length >= 4, 'измерено качеств: ' + r2.measured.join(','));
+// Переводы: те же ключи и те же значения ответов, что в русском
+const keys = (o) => Object.keys(o).sort().join(',');
+for (const [l, X] of Object.entries(ALL)) {
+  for (const k of ['QUAL', 'SPORTS', 'WHY', 'COVER', 'DAY1', 'TX']) assert.equal(keys(X[k]), keys(ALL.ru[k]), `${l}.${k}: ключи не совпадают`);
+  assert.equal(JSON.stringify(X.QUIZ.map((q) => [q.id, q.info, (q.o || []).map((o) => o[0])])), JSON.stringify(ALL.ru.QUIZ.map((q) => [q.id, q.info, (q.o || []).map((o) => o[0])])), `${l}: анкета не совпадает`);
+  assert.equal(keys(X.TX.ex), keys(ALL.ru.TX.ex)); assert.equal(X.TX.weeks('a', 'b').length, 4);
+}
 console.log(`beta: ${n} наборов ответов, ALL OK`);

@@ -5,15 +5,15 @@
 // Не переносим из чужих воронок: счётчики «купили за час», выдуманные отзывы, колесо с заданным исходом.
 import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js';
 import { profile, refine } from './scoring.js';
+import { LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js';
 import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 86400000;
 // Цены как на живом сайте (js/config.js → subscription.prices.USD); в тестовой версии ничего не списывается
-const PRICE = { first: 14.99, regular: 38.99 }, OFFER_MIN = 15;
-const money = (x) => `$${x.toFixed(2)}`;
-const fmtDate = (ms) => new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+const PRICE = { USD: { first: 14.99, regular: 38.99 }, EUR: { first: 14.99, regular: 36.99 } }[CUR], OFFER_MIN = 15;
+document.documentElement.lang = LANG;
 const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
 // --- Состояние (свои ключи, с живым сайтом не пересекается) ---
@@ -39,11 +39,12 @@ const reset = () => { try { localStorage.removeItem(KEY); } catch { /* нет */
 function landing() {
   set({ step: 'landing' });
   // Как на действующем тесте: ролик в углу (ребёнок делает упражнения перед камерой) и выделенная строка «вместе с ребёнком»
-  screen(`<div class="hero hero-vid"><div class="hero-vwrap"><video class="hero-video" src="assets/landing/hero-moves.mp4" poster="assets/landing/hero-moves.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><span class="hv-badge">🔒 ${esc(TX.videoBadge)}</span></div>
+  const NAMES = { en: 'English', de: 'Deutsch', ru: 'Русский' };
+  screen(`<div class="langs top">${LANGS.map((l) => `<a href="beta/?lang=${l}" class="${l === LANG ? 'on' : ''}">${NAMES[l]}</a>`).join('')}</div><div class="hero hero-vid"><div class="hero-vwrap"><video class="hero-video" src="assets/landing/hero-moves.mp4" poster="assets/landing/hero-moves.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><span class="hv-badge">🔒 ${esc(TX.videoBadge)}</span></div>
     <div class="hv-text"><h1>${esc(TX.title)}</h1><p class="must">${esc(TX.must)}</p><p class="promise">${esc(TX.lead)}</p></div></div>
     <button class="btn" data-act="start">${esc(TX.start)}</button>
     <ul class="points">${TX.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="grow"></div>
-    <p class="small muted center land-note">${esc(TX.landNote)}</p>`, { start: () => { log('quiz_start'); set({ step: 'quiz', i: 0 }); quiz(); } });
+    <p class="small muted center land-note">${esc(TX.landNote)}</p>`, { start: () => { log('quiz_start'); warmCamera(false); set({ step: 'quiz', i: 0 }); quiz(); } });
 }
 
 // --- 2. Анкета: 16 вопросов со смайлами, 2 инфо-экрана ---
@@ -70,7 +71,7 @@ function quiz() {
 function info(n, next, back) {
   log('info_seen', { n });
   const p = n === 2 ? profile(st.a) : null;
-  const t = n === 2 ? TX.info2.t(QUAL[p.strongest].name.toLowerCase()) : TX.info1.t;
+  const t = n === 2 ? TX.info2.t(lc(QUAL[p.strongest].name)) : TX.info1.t;
   screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(TX.back)}">←</button><div class="progress"><i style="width:${n === 2 ? 75 : 31}%"></i></div></div>
     <div class="info-scr">${n === 2 ? `<div class="info-ic" aria-hidden="true">${QUAL[p.strongest].ic}</div>` : `<div class="info-art">${INFO1}</div>`}<h1 class="qtitle">${esc(t)}</h1><p class="muted">${esc(n === 2 ? TX.info2.p : TX.info1.p)}</p></div>
     <div class="grow"></div><button class="btn" data-act="go">${esc(TX.next)}</button>`, { go: next, back });
@@ -153,7 +154,7 @@ function result() {
   const off = struck ? Math.round((1 - first / struck) * 100) : 0;
   const s = p.strongest, [s1, s2] = p.sports;
   const worries = (st.worries || []).filter((k) => COVER[k]);
-  const weeks = TX.weeks(SPORTS[s1.sport].name.toLowerCase(), SPORTS[s2.sport].name.toLowerCase());
+  const weeks = TX.weeks(lc(SPORTS[s1.sport].name), lc(SPORTS[s2.sport].name));
   const rateMsg = () => (st.rate ? `<p class="small rate-msg">${esc(st.rate >= 4 ? TX.rateHigh : TX.rateLow)}</p>` : '');
   screen(`${betaBar()}<span class="badge${st.moves ? ' ok' : ''}">${esc(st.moves ? TX.badgeRefined : TX.badge)}</span><h1 class="rtitle">${esc(TX.resultTitle)}</h1>
     <div class="strong"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
@@ -162,7 +163,7 @@ function result() {
     <h2 class="sec-title">${esc(TX.sportsTitle)}</h2>
     <div class="sports">${sportCard(s1, true, TX.sportOpen)}${p.sports.slice(1).map((x) => sportCard(x, false, TX.sportLocked)).join('')}</div>
     <div class="rate" data-el="rate"><b>${esc(TX.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(TX.rateLo)}</span><span>${esc(TX.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
-    <div class="paywall" id="paywall"><h2>${esc(TX.planTitle(QUAL[s].name.toLowerCase()))}</h2>
+    <div class="paywall" id="paywall"><h2>${esc(TX.planTitle(lc(QUAL[s].name)))}</h2>
     <p class="muted">${esc(TX.planSub(TX.mins[st.mins ?? 1], TX.whenIn[st.when ?? 2]))}</p>
     ${worries.length ? `<div class="cover"><b class="pv-title">${esc(TX.coverTitle(worries.length))}</b><ul class="points">${worries.map((k) => `<li><span><b>${esc(WORRIES.find((w) => w[0] === k)[1])}.</b> ${esc(COVER[k][0].toUpperCase() + COVER[k].slice(1))}.</span></li>`).join('')}</ul></div>` : ''}
     <ol class="plan weeks">${weeks.map(([t, x], n) => `<li${n ? ' class="blur" aria-hidden="true"' : ''}><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ol>
@@ -200,6 +201,7 @@ function result() {
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
   log('paywall_shown', { price: first });
+  if (!st.moves) warmCamera(true);
   if (on) timer = setInterval(() => {
     const left = d - Date.now();
     const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = TX.timer(mmss(left));
@@ -215,7 +217,7 @@ const prof = () => (st.moves ? refine(st.a, st.moves.q) : profile(st.a));
 const EX_PICS = [['balance-v1', 'balance'], ['high_knees-v1', 'knees'], ['jumping_jack-v1', 'jj'], ['shoulder_taps-v2', 'taps']];
 const camBox = () => `<div class="cam-box"><div class="cam-art">${CAM}</div><b>${esc(TX.camTitle)}</b><p>${esc(TX.camLead)}</p>
   <div class="ex-row">${EX_PICS.map(([f, k]) => `<figure><img src="assets/video/${f}.jpg" alt="" loading="lazy" decoding="async"><figcaption>${esc(TX.exPic[k])}</figcaption></figure>`).join('')}</div><ul class="cam-what">${TX.camWhat.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-  <button class="btn" data-act="cam">${esc(TX.camBtn)}</button><p class="small muted center">${esc(TX.camNote)}</p><p class="small muted center">${esc(TX.camLang)}</p></div>`;
+  <button class="btn" data-act="cam">${esc(TX.camBtn)}</button><p class="small muted center">${esc(TX.camNote)}</p>${TX.camLang ? `<p class="small muted center">${esc(TX.camLang)}</p>` : ''}</div>`;
 const factLine = (r) => (r.skipped ? `${(TX.ex[r.key] ? TX.ex[r.key](0, r.target).split(':')[0] : r.key)}: ${TX.exSkipped}`
   : (TX.ex[r.key] ? TX.ex[r.key](r.done, r.target >= 999 ? Math.round(r.capSec || r.elapsedSec || 0) : r.target) : `${r.key}: ${r.done}`) + (r.easy ? ` ${TX.exEasy}` : ''));
 const movesBox = () => `<div class="cam-box done"><b>✅ ${esc(TX.movesTitle)}</b><ul class="cam-what">${st.moves.r.map((r) => `<li>${esc(factLine(r))}</li>`).join('')}</ul>
@@ -224,6 +226,28 @@ const movesBox = () => `<div class="cam-box done"><b>✅ ${esc(TX.movesTitle)}</
 // события из stage.js доходят до js/analytics.js send(), а он ничего не отправляет, пока не вызван initConsent() (его вызывает только js/app.js).
 // Записи stage.js на устройстве (состояние и журнал действующего теста, язык) после упражнений возвращаем как было.
 const LIVE_KEYS = ['sporttest.v1.state', 'sporttest.v1.events', 'sporttest.lang'];
+// Модули упражнений грузим один раз и заранее. Язык упражнений выбирается при загрузке (js/i18n/index.js читает sporttest.lang):
+// на время загрузки ставим язык тестовой воронки и сразу возвращаем прежнее значение.
+let modsP = null;
+function putLang(v) { try { if (v == null) localStorage.removeItem('sporttest.lang'); else localStorage.setItem('sporttest.lang', v); } catch { /* нет */ } }
+function loadMods() {
+  if (modsP) return modsP;
+  let prev = null;
+  try { prev = localStorage.getItem('sporttest.lang'); } catch { /* нет */ }
+  putLang(STAGE_LANG);
+  modsP = Promise.all([import('../stage.js'), import('../scoring.js'), import('../store.js'), import('../pose.js')]);
+  modsP.then(() => putLang(prev), () => { putLang(prev); modsP = null; });
+  return modsP;
+}
+// Ускорение камеры (Юрий 29.11): с начала анкеты в фоне качаются модуль упражнений, модель позы (~20 МБ) и ролики-образцы;
+// на экране результата модель уже запускается, так что после кнопки остаётся только разрешить камеру.
+function warmCamera(full) {
+  loadMods().then(([stage, , , pose]) => {
+    try { stage.prefetchVideos(); } catch { /* нет */ }
+    const p = pose.prefetchPose();
+    if (full) Promise.resolve(p).then(() => pose.preloadPose()).catch(() => {});
+  }).catch(() => {});
+}
 let camBusy = false;
 async function runCamera() {
   if (camBusy) return; camBusy = true;
@@ -231,11 +255,9 @@ async function runCamera() {
   const saved = {};
   for (const k of LIVE_KEYS) { try { saved[k] = localStorage.getItem(k); } catch { /* нет */ } }
   const restore = () => { for (const k of LIVE_KEYS) { try { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); } catch { /* нет */ } } };
-  // Русских подсказок в упражнениях пока нет: голос и надписи украинские (язык выбирается при загрузке модулей)
-  try { localStorage.setItem('sporttest.lang', 'uk'); } catch { /* нет */ }
   log('cam_click');
   let stage, sc, store;
-  try { [stage, sc, store] = await Promise.all([import('../stage.js'), import('../scoring.js'), import('../store.js')]); }
+  try { [stage, sc, store] = await loadMods(); }
   catch { restore(); camBusy = false; toast(TX.camLoadErr); return; }
   clearInterval(timer);
   const age = st.a.age || '6-8';
@@ -263,7 +285,7 @@ function calc(next) {
 function plan() {
   set({ step: 'plan' });
   const p = prof(), s = p.strongest, [s1, s2] = p.sports;
-  const weeks = TX.weeks(SPORTS[s1.sport].name.toLowerCase(), SPORTS[s2.sport].name.toLowerCase());
+  const weeks = TX.weeks(lc(SPORTS[s1.sport].name), lc(SPORTS[s2.sport].name));
   screen(`${betaBar()}<span class="badge">${esc(TX.paidBadge)}</span><h1 class="rtitle">${esc(TX.paidTitle)}</h1>
     <div class="strong"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
     ${st.moves ? movesBox() : camBox()}

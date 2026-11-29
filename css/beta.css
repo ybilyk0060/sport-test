@@ -1,5 +1,5 @@
 /* ТЕСТОВАЯ версия новой воронки (kids-test.com/beta/). Поверх css/app.css; стили взяты из тестовой воронки теста мышления и подогнаны под цвета спортивного теста. */
-body.is-beta::before { content: "TEST"; position: fixed; top: 6px; right: 6px; z-index: 50; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #e0457b; border-radius: 6px; padding: 4px 6px; opacity: .85; pointer-events: none; }
+body.is-beta::before { content: "TEST"; position: fixed; top: 6px; left: 6px; z-index: 50; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #e0457b; border-radius: 6px; padding: 4px 6px; opacity: .85; pointer-events: none; }
 .beta-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #fff3c9; font-size: 13px; font-weight: 700; }
 .beta-bar span { margin-right: auto; }
 .beta-bar button { padding: 6px 10px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--line); }
