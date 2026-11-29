@@ -514,7 +514,7 @@ function activateServer() {
     quiz: { product: 'mind', intro: st.intro, answers: st.answers, sliders: st.sliders, goal: st.goal, ...(st.waiver ? { waiver: true } : {}) },
     results: r0 ? { product: 'mind', primary: r0.primary, secondary: r0.secondary, percent: r0.percent } : { product: 'mind' } })
     .then((r) => { set({ subToken: r.token, sub: { ...subapi.fromServer(r.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
-    .catch(() => { track('sub_server', { ok: false }); return false; });
+    .catch((e) => { if (e && e.status === 402 && st.sub && !st.sub.test) set({ sub: null, subToken: null }); track('sub_server', { ok: false }); return false; }); // 402: заказ не оплачен или деньги возвращены — доступ закрываем
 }
 function startSub(orderId) {
   const now = Date.now(), first = st.payAmount ?? firstPrice(), test = !!payment.isTest;

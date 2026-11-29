@@ -4,6 +4,7 @@
 //   transaction.completed  → заказ custom_data.order_ref = оплачен (sport_test_orders), подписка продлевается на период
 //   subscription.canceled  → подписка помечается отменённой
 //   subscription.updated   → статус/дата следующего списания
+//   adjustment.created/updated (полный возврат одобрен или чарджбэк) → доступ закрывается сразу, подписка у Paddle отменяется немедленно
 //   + первая оплата подписки → Purchase и Subscribe в Meta через Conversions API (если задан META_CAPI_TOKEN):
 //     event_id purchase-{order_ref} / subscribe-{order_ref} совпадает с браузерным пикселем → Meta считает покупку один раз.
 //     Продления и оплаты на 0 (промокод 100%) не шлём; при META_TEST_EVENT_CODE всё уходит в «Тестовые события».
@@ -25,6 +26,32 @@ function verify(sigHeader: string | null, raw: string): boolean {
   if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // старше 5 минут — повтор
   const mac = createHmac("sha256", SECRET).update(`${ts}:${raw}`).digest("hex");
   try { return timingSafeEqual(new TextEncoder().encode(mac), new TextEncoder().encode(h1)); } catch { return false; }
+}
+
+const PADDLE_KEY = Deno.env.get("PADDLE_API_KEY") || "";
+const PADDLE_API = ENV === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
+
+// Возврат денег или чарджбэк: доступ к платному закрывается сразу (решение Юрия 29.11), будущих списаний нет.
+async function revoke(txn: string, subId: string | null) {
+  const now = new Date().toISOString();
+  const { data: o } = await db.from("sport_test_orders").select("order_ref, provider_sub").eq("provider_txn", txn).maybeSingle();
+  const ps = subId || o?.provider_sub || null;
+  const patch = { status: "cancelled", cancelled_at: now, paid_until: now };
+  if (o) {
+    await db.from("sport_test_orders").update({ status: "refunded" }).eq("order_ref", o.order_ref);
+    await db.from("sport_test_subscriptions").update(patch).eq("order_ref", o.order_ref);
+  }
+  if (ps) {
+    await db.from("sport_test_subscriptions").update(patch).eq("provider_sub", ps);
+    await db.from("sport_test_orders").update({ status: "refunded" }).eq("provider_sub", ps);
+    if (PADDLE_KEY) {
+      try {
+        const r = await fetch(`${PADDLE_API}/subscriptions/${ps}/cancel`, { method: "POST", headers: { authorization: `Bearer ${PADDLE_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ effective_from: "immediately" }) });
+        if (!r.ok) console.error("revoke cancel", r.status, (await r.text()).slice(0, 200)); // уже отменена — не ошибка
+      } catch (e) { console.error("revoke cancel", String(e)); }
+    }
+  }
+  console.log("revoked", txn, ps, !!o);
 }
 
 const money = (minor: unknown) => (minor == null ? null : Number(minor) / 100);
@@ -126,7 +153,7 @@ Deno.serve(async (req) => {
       if (/^st-[A-Za-z0-9_-]{4,76}$/.test(orderRef)) {
         const { data: o } = await db.from("sport_test_orders").select("order_ref, status").eq("order_ref", orderRef).maybeSingle();
         const row = { status: "paid", paid_at: new Date().toISOString(), amount: total ?? 0, currency: cur, mode: ENV, provider: "paddle", provider_txn: d.id, provider_sub: subId, provider_payload: { id: d.id, status: d.status, origin: d.origin } };
-        if (o) await db.from("sport_test_orders").update(row).eq("order_ref", orderRef).neq("status", "paid");
+        if (o) await db.from("sport_test_orders").update(row).eq("order_ref", orderRef).neq("status", "paid").neq("status", "refunded"); // повтор вебхука не открывает доступ после возврата
         else await db.from("sport_test_orders").insert({ order_ref: orderRef, sid: orderRef.split("-")[1] || "", ...row });
         // Покупка в Meta (Conversions API): только на transaction.completed первой оплаты, один раз на заказ
         if (type === "transaction.completed" && d.origin !== "subscription_recurring") {
@@ -156,6 +183,9 @@ Deno.serve(async (req) => {
         const until = d.billing_period?.ends_at || new Date(Date.now() + PERIOD_DAYS * 86400000).toISOString();
         await db.from("sport_test_subscriptions").update({ paid_until: until, status: "active" }).eq("provider_sub", subId);
       }
+    } else if (type === "adjustment.created" || type === "adjustment.updated") {
+      const fullRefund = d.action === "refund" && d.status === "approved" && d.type !== "partial";
+      if ((fullRefund || d.action === "chargeback") && d.transaction_id) await revoke(String(d.transaction_id), d.subscription_id ? String(d.subscription_id) : null);
     } else if (type === "subscription.canceled") {
       await db.from("sport_test_subscriptions").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("provider_sub", d.id);
     } else if (type === "subscription.updated" || type === "subscription.created" || type === "subscription.activated") {
