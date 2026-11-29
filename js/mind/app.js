@@ -133,7 +133,7 @@ function quiz() {
   const back = () => { if (i === 0) return landing(); set({ i: i - 1 }); quiz(); };
   const em = BETA ? (id.startsWith('s:') ? EMOJI.scale : EMOJI[id]) || [] : [];
   const qq = D.questions.find((x) => x.id === id);
-  const pics = BETA && qq && PIC_Q[id] ? qq.options.map((o) => `img/mind/cards/${o.scale}-${PIC_Q[id]}.webp`) : null;
+  const pics = BETA && qq && PIC_Q[id] ? qq.options.map((o) => `img/mind/quiz/${PIC_Q[id]}-${o.scale}.webp`) : null;
   const opts = (list, sel, cls = '') => `<div class="opts ph-no-capture ${cls}${pics ? ' pics' : em.length ? ' emo' : ''}">${list.map((x, n) => `<button class="opt${sel === n ? ' sel' : ''}" data-act="pick" data-n="${n}">${pics ? `<img src="${pics[n]}" alt="" loading="lazy" decoding="async">` : em[n] ? `<i class="em" aria-hidden="true">${em[n]}</i>` : ''}<span>${esc(x)}</span></button>`).join('')}</div>`;
   if (id === 'name') {
     screen(`${head}<h1 class="qtitle">${esc(T.intro.nameQ)}</h1>
@@ -297,7 +297,7 @@ const EMOJI = { age: ['🧸', '🎒', '📚'], gender: ['👦', '👧'], goal: [
   q3: ['⚙️', '🪐', '💬', '💗'], q4: ['🏗️', '🎵', '🤸', '🏆'], q5: ['🧗', '📣', '🔎', '🤝'], q6: ['🐉', '📘', '🖼️', '🚜'], q7: ['🧱', '🎨', '🧪', '🚲'], q8: ['🥇', '🤲', '🎤', '💡'],
   q9: ['🔧', '🔩', '✨', '📝'], q10: ['🙋', '👫', '👀', '🏃'], q11: ['🔄', '🪜', '👥', '🗣️'], q12: ['🔁', '⚖️', '👏', '🚶'], q13: ['🌲', '🏊', '✂️', '🎬'], q14: ['🤗', '🦸', '❓', '🛠️'],
   q15: ['🧳', '🗺️', '👗', '🚪'], q16: ['🏗️', '🗂️', '🎁', '🔍'] };
-const PIC_Q = { q1: 1, q2: 2 };
+const PIC_Q = { q1: 'q1', q2: 'q2', q7: 'q2' };
 // Инфо-экран между блоками вопросов
 function info(n, go) {
   let r0 = null;
