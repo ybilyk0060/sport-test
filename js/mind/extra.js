@@ -16,6 +16,7 @@ export const X = {
       mover: 'Turn a waiting moment into a movement challenge, such as balancing or hopping.',
     },
     temperTitle: 'Temperament notes',
+    weekN: (n) => `Week ${n}`, weekFocus: 'Focus of the week', today: 'today', opens: (n) => `opens on day ${n}`, weekNow: 'This week',
     temperNone: 'On these six scales your child sits in the middle: no strong pull in either direction, so most formats will work.',
     temper: {
       energy: { hi: 'Lots of energy. Plan movement before anything that needs sitting still, and keep sit-down tasks short.', lo: 'Prefers calm play. Short bursts of movement work better than long active sessions.' },
@@ -60,6 +61,7 @@ export const X = {
       mover: 'Machen Sie aus Wartezeit eine Bewegungsaufgabe, zum Beispiel Balancieren oder Hüpfen.',
     },
     temperTitle: 'Hinweise zum Temperament',
+    weekN: (n) => `Woche ${n}`, weekFocus: 'Schwerpunkt der Woche', today: 'heute', opens: (n) => `ab Tag ${n}`, weekNow: 'Diese Woche',
     temperNone: 'Auf diesen sechs Skalen liegt Ihr Kind in der Mitte: kein starker Zug in eine Richtung, die meisten Formate passen.',
     temper: {
       energy: { hi: 'Viel Energie. Planen Sie Bewegung vor allem, was Stillsitzen verlangt, und halten Sie Sitzaufgaben kurz.', lo: 'Mag ruhiges Spiel. Kurze Bewegungsphasen passen besser als lange aktive Einheiten.' },
@@ -104,6 +106,7 @@ export const X = {
       mover: 'Transformez un moment d’attente en défi de mouvement, par exemple tenir en équilibre ou sauter.',
     },
     temperTitle: 'Repères sur le tempérament',
+    weekN: (n) => `Semaine ${n}`, weekFocus: 'Objectif de la semaine', today: 'aujourd’hui', opens: (n) => `à partir du jour ${n}`, weekNow: 'Cette semaine',
     temperNone: 'Sur ces six échelles, votre enfant se situe au milieu. Aucune tendance marquée, la plupart des formats conviennent.',
     temper: {
       energy: { hi: 'Beaucoup d’énergie. Prévoyez du mouvement avant tout ce qui demande de rester assis et gardez les tâches assises courtes.', lo: 'Préfère les jeux calmes. De courts moments de mouvement conviennent mieux que de longues séances actives.' },
@@ -148,6 +151,7 @@ export const X = {
       mover: 'Превратите ожидание в задание на движение, например постоять на одной ноге или попрыгать.',
     },
     temperTitle: 'Заметки о характере',
+    weekN: (n) => `Неделя ${n}`, weekFocus: 'Цель недели', today: 'сегодня', opens: (n) => `откроется на ${n}-й день`, weekNow: 'Эта неделя',
     temperNone: 'По этим шести шкалам ребёнок посередине: ярко выраженного перекоса нет, подойдёт большинство форматов.',
     temper: {
       energy: { hi: 'Много энергии. Ставьте движение перед всем, что требует сидеть на месте, и делайте сидячие задания короткими.', lo: 'Любит спокойные игры. Короткие разминки подходят лучше, чем долгие активные занятия.' },
