@@ -52,3 +52,31 @@ export function profile(a) {
   const st = strengths(a), sp = sports(a);
   return { strengths: st, top: st.slice(0, 3), strongest: st[0][0], sports: sp.slice(0, 3) };
 }
+
+// --- Уточнение по движениям (тест с камерой) ---
+// m — качества из js/scoring.js buildProfile(results, age).qualities: { key: { score 0..1 | null, level 0..3 } }.
+// Измеренное качество весит 65%, ответ родителя 35%. Гибкость, смелость, команда и усидчивость камера не мерит: остаются по ответам.
+const MEASURED = { balance: ['balance'], speed: ['speed'], coordination: ['coordination'], endurance: ['endurance'], strength: ['legs', 'arms'] };
+export function measuredOf(m) {
+  const out = {};
+  for (const [k, src] of Object.entries(MEASURED)) {
+    const v = src.map((x) => m && m[x] && m[x].level > 0 ? m[x].score : null).filter((x) => x != null);
+    if (v.length) out[k] = v.reduce((s, x) => s + x, 0) / v.length;
+  }
+  return out;
+}
+// Какие измеренные качества поддерживают вид спорта
+const SPORT_Q = { team: ['coordination', 'speed'], athletics: ['speed', 'endurance'], gymnastics: ['balance', 'strength'], dance: ['coordination', 'balance'],
+  martial: ['speed', 'strength'], swimming: ['endurance', 'strength'], climbing: ['strength', 'balance'], racket: ['coordination', 'speed'] };
+export function refine(a, m) {
+  const meas = measuredOf(m), base = qualities(a);
+  const q = { ...base };
+  for (const [k, v] of Object.entries(meas)) q[k] = clamp(base[k] * 0.35 + v * 100 * 0.65);
+  const st = ORDER.map((k) => [k, q[k]]).sort((x, y) => y[1] - x[1] || ORDER.indexOf(x[0]) - ORDER.indexOf(y[0]));
+  const sp = sports(a).map((s) => {
+    let bonus = 0; const why = [];
+    for (const k of SPORT_Q[s.sport]) if (meas[k] != null) { bonus += (meas[k] - 0.5) * 3; if (meas[k] >= 0.6) why.push(`move_${k}`); }
+    return { sport: s.sport, score: Math.round((s.score + bonus) * 100) / 100, reasons: [...why, ...s.reasons.filter((r) => !why.includes(`move_${r}`))].slice(0, 3) };
+  }).sort((x, y) => y.score - x.score);
+  return { strengths: st, top: st.slice(0, 3), strongest: st[0][0], sports: sp.slice(0, 3), measured: Object.keys(meas) };
+}

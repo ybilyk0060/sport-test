@@ -4,7 +4,7 @@
 // хранит состояние под своими ключами localStorage, страница закрыта от поиска (noindex в beta/index.html).
 // Не переносим из чужих воронок: счётчики «купили за час», выдуманные отзывы, колесо с заданным исходом.
 import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js';
-import { profile } from './scoring.js';
+import { profile, refine } from './scoring.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -37,10 +37,12 @@ const reset = () => { try { localStorage.removeItem(KEY); } catch { /* нет */
 // --- 1. Первый экран ---
 function landing() {
   set({ step: 'landing' });
-  screen(`<div class="hero"><div class="info-ic" aria-hidden="true">🏅</div><h1>${esc(TX.title)}</h1><p class="promise">${esc(TX.lead)}</p></div>
+  // Как на действующем тесте: ролик в углу (ребёнок делает упражнения перед камерой) и выделенная строка «вместе с ребёнком»
+  screen(`<div class="hero hero-vid"><div class="hero-vwrap"><video class="hero-video" src="assets/landing/hero-moves.mp4" poster="assets/landing/hero-moves.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><span class="hv-badge">🔒 ${esc(TX.videoBadge)}</span></div>
+    <div class="hv-text"><h1>${esc(TX.title)}</h1><p class="must">${esc(TX.must)}</p><p class="promise">${esc(TX.lead)}</p></div></div>
     <button class="btn" data-act="start">${esc(TX.start)}</button>
     <ul class="points">${TX.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="grow"></div>
-    <p class="small muted center">${esc(TX.note)}</p>`, { start: () => { log('quiz_start'); set({ step: 'quiz', i: 0 }); quiz(); } });
+    <p class="small muted center land-note">${esc(TX.landNote)}</p>`, { start: () => { log('quiz_start'); set({ step: 'quiz', i: 0 }); quiz(); } });
 }
 
 // --- 2. Анкета: 16 вопросов со смайлами, 2 инфо-экрана ---
@@ -59,8 +61,10 @@ function quiz() {
       <div class="scale">${SCALE.em.map((e, n) => `<button class="sbtn${st.a[q.id] === String(n + 1) ? ' sel' : ''}" data-act="pick" data-v="${n + 1}"><i aria-hidden="true">${e}</i><span>${n + 1}</span></button>`).join('')}</div>
       <div class="rate-ends small muted"><span>${esc(SCALE.lo)}</span><span>${esc(SCALE.hi)}</span></div>`, { back: () => go(-1), pick });
   }
+  // Одна похвала ближе к концу анкеты, как в тесте мышления
+  const praise = num === QN - 3 ? `<p class="praise"><i aria-hidden="true">✨</i><span>${esc(TX.praise(QN - num + 1))}</span></p>` : '';
   screen(`${head}<h1 class="qtitle">${esc(q.t)}</h1>${q.sub ? `<p class="muted">${esc(q.sub)}</p>` : ''}
-    <div class="opts emo${q.two ? ' two' : ''}${q.pics ? ' pics' : ''}">${q.o.map(([v, label, em]) => `<button class="opt${st.a[q.id] === v ? ' sel' : ''}" data-act="pick" data-v="${esc(v)}"><i class="em" aria-hidden="true">${em}</i><span>${esc(label)}</span></button>`).join('')}</div>`, { back: () => go(-1), pick });
+    <div class="opts emo${q.two ? ' two' : ''}${q.pics ? ' pics' : ''}">${q.o.map(([v, label, em]) => `<button class="opt${st.a[q.id] === v ? ' sel' : ''}" data-act="pick" data-v="${esc(v)}"><i class="em" aria-hidden="true">${em}</i><span>${esc(label)}</span></button>`).join('')}</div>${praise}`, { back: () => go(-1), pick });
 }
 function info(n, next, back) {
   log('info_seen', { n });
@@ -117,12 +121,14 @@ function wheelHtml() {
   }
   const done = st.wheel;
   return `<div class="wheel-box" data-el="wheelbox"><h2>${esc(TX.wheelTitle)}</h2><p class="muted small">${esc(TX.wheelSub)}</p>
-    <div class="wheel-wrap"><i class="wheel-pin" aria-hidden="true"></i><div class="wheel" data-el="wheel" style="background:conic-gradient(${stops.join(',')});${done ? `transform:rotate(${-done.a}deg);transition:none` : ''}">${labels.join('')}</div></div>
+    <div class="wheel-wrap"><i class="wheel-pin" aria-hidden="true"></i><div class="wheel${done ? '' : ' tap'}" data-el="wheel"${done ? '' : ' data-act="spin" role="button" tabindex="0"'} style="background:conic-gradient(${stops.join(',')});${done ? `transform:rotate(${-done.a}deg);transition:none` : ''}">${labels.join('')}</div></div>
     ${done ? `<p class="wheel-won"><b>${esc(TX.wheelWon(money(done.price)))}</b><br><span class="small muted">${esc(TX.wheelKeep)}</span></p>` : `<button class="btn" data-act="spin">${esc(TX.wheelBtn)}</button><p class="small muted center">${esc(TX.wheelOdds)}</p>`}</div>`;
 }
-function spin(btn) {
-  if (st.wheel || btn.disabled) return;
-  btn.disabled = true;
+let spinning = false;
+function spin() {
+  if (st.wheel || spinning) return;
+  spinning = true; setTimeout(() => { spinning = false; }, 4500);
+  const sb = app.querySelector('button[data-act=spin]'); if (sb) sb.disabled = true;
   let rnd = Math.random();
   try { const u = new Uint32Array(1); crypto.getRandomValues(u); rnd = u[0] / 4294967296; } catch { /* остаётся Math.random */ }
   const a = rnd * 360; let acc = 0, off = 0;
@@ -139,7 +145,7 @@ function result() {
   if (st.paid) return plan();
   set({ step: 'result' });
   deadline(true);
-  const p = profile(st.a), on = discountOn(), d = deadline();
+  const p = prof(), on = discountOn(), d = deadline();
   const won = on && st.wheel ? st.wheel.price : null;
   const first = won || (on ? PRICE.first : PRICE.regular);
   const struck = on ? PRICE.regular : null;
@@ -148,9 +154,10 @@ function result() {
   const worries = (st.worries || []).filter((k) => COVER[k]);
   const weeks = TX.weeks(SPORTS[s1.sport].name.toLowerCase(), SPORTS[s2.sport].name.toLowerCase());
   const rateMsg = () => (st.rate ? `<p class="small rate-msg">${esc(st.rate >= 4 ? TX.rateHigh : TX.rateLow)}</p>` : '');
-  screen(`${betaBar()}<span class="badge">${esc(TX.badge)}</span><h1 class="rtitle">${esc(TX.resultTitle)}</h1>
+  screen(`${betaBar()}<span class="badge${st.moves ? ' ok' : ''}">${esc(st.moves ? TX.badgeRefined : TX.badge)}</span><h1 class="rtitle">${esc(TX.resultTitle)}</h1>
     <div class="strong"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
-    <h2 class="sec-title">${esc(TX.top3)}</h2><div class="mbars">${p.top.map(bar).join('')}</div><p class="small muted">${esc(TX.byAnswers)}</p>
+    <h2 class="sec-title">${esc(TX.top3)}</h2><div class="mbars">${p.top.map(bar).join('')}</div><p class="small muted">${esc(st.moves ? TX.refinedNote : TX.byAnswers)}</p>
+    ${st.moves ? movesBox() : camBox()}
     <h2 class="sec-title">${esc(TX.sportsTitle)}</h2>
     <div class="sports">${sportCard(s1, true, TX.sportOpen)}${p.sports.slice(1).map((x) => sportCard(x, false, TX.sportLocked)).join('')}</div>
     <div class="rate" data-el="rate"><b>${esc(TX.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(TX.rateLo)}</span><span>${esc(TX.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
@@ -174,9 +181,9 @@ function result() {
     <p class="small muted">${esc(TX.note)}</p></div>
     <button class="link center" data-act="reset">${esc(TX.again)}</button>
     <div class="sticky-pay" data-el="sticky"><span><b>${esc(TX.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(TX.stickyBtn)}</button></div>`, {
-    reset,
+    reset, cam: runCamera,
     rate: (b) => { set({ rate: Number(b.dataset.n) }); log('rate', { n: st.rate }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
-    spin: (b) => spin(b),
+    spin: () => spin(),
     tocard: () => { const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     toprice: () => { const c = app.querySelector(st.wheel || !on ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     pay: () => {
@@ -200,20 +207,68 @@ function result() {
   }, 1000);
 }
 
+// --- Тест с камерой: уточнение профиля по механике движений ---
+// Профиль: по ответам, а после упражнений — пересчитанный с измерениями (js/beta/scoring.js refine)
+const prof = () => (st.moves ? refine(st.a, st.moves.q) : profile(st.a));
+const camBox = () => `<div class="cam-box"><b>📷 ${esc(TX.camTitle)}</b><p>${esc(TX.camLead)}</p><ul class="cam-what">${TX.camWhat.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+  <button class="btn" data-act="cam">${esc(TX.camBtn)}</button><p class="small muted center">${esc(TX.camNote)}</p><p class="small muted center">${esc(TX.camLang)}</p></div>`;
+const factLine = (r) => (r.skipped ? `${(TX.ex[r.key] ? TX.ex[r.key](0, r.target).split(':')[0] : r.key)}: ${TX.exSkipped}`
+  : (TX.ex[r.key] ? TX.ex[r.key](r.done, r.target >= 999 ? Math.round(r.capSec || r.elapsedSec || 0) : r.target) : `${r.key}: ${r.done}`) + (r.easy ? ` ${TX.exEasy}` : ''));
+const movesBox = () => `<div class="cam-box done"><b>✅ ${esc(TX.movesTitle)}</b><ul class="cam-what">${st.moves.r.map((r) => `<li>${esc(factLine(r))}</li>`).join('')}</ul>
+  <button class="link" data-act="cam">${esc(TX.camBtnAgain)}</button></div>`;
+// Упражнения — тот же модуль, что на действующем сайте (js/stage.js). Боевая аналитика в тестовой версии не включается:
+// события из stage.js доходят до js/analytics.js send(), а он ничего не отправляет, пока не вызван initConsent() (его вызывает только js/app.js).
+// Записи stage.js на устройстве (состояние и журнал действующего теста, язык) после упражнений возвращаем как было.
+const LIVE_KEYS = ['sporttest.v1.state', 'sporttest.v1.events', 'sporttest.lang'];
+let camBusy = false;
+async function runCamera() {
+  if (camBusy) return; camBusy = true;
+  const back = st.paid ? plan : result;
+  const saved = {};
+  for (const k of LIVE_KEYS) { try { saved[k] = localStorage.getItem(k); } catch { /* нет */ } }
+  const restore = () => { for (const k of LIVE_KEYS) { try { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); } catch { /* нет */ } } };
+  // Русских подсказок в упражнениях пока нет: голос и надписи украинские (язык выбирается при загрузке модулей)
+  try { localStorage.setItem('sporttest.lang', 'uk'); } catch { /* нет */ }
+  log('cam_click');
+  let stage, sc, store;
+  try { [stage, sc, store] = await Promise.all([import('../stage.js'), import('../scoring.js'), import('../store.js')]); }
+  catch { restore(); camBusy = false; toast(TX.camLoadErr); return; }
+  clearInterval(timer);
+  const age = st.a.age || '6-8';
+  store.setState({ quiz: { ...(store.state.quiz || {}), age } });
+  stage.startStage({
+    done: (results) => {
+      restore(); camBusy = false;
+      const pr = sc.buildProfile(results, age);
+      const r = results.map((x) => ({ key: x.key, done: x.done, target: x.target, capSec: x.capSec, elapsedSec: x.elapsedSec, skipped: !!x.skipped, easy: !!x.easy }));
+      set({ moves: { r, q: pr.qualities, at: Date.now() } });
+      log('moves_done', { n: r.filter((x) => !x.skipped).length });
+      calc(back);
+    },
+    exit: () => { restore(); camBusy = false; back(); },
+  });
+}
+function calc(next) {
+  screen(`<div class="build"><h1 class="qtitle">${esc(TX.calcTitle)}</h1><div class="progress big"><i data-el="bp" style="width:8%"></i></div>
+    <ul class="bsteps">${TX.calcSteps.map((x, n) => `<li data-n="${n}">${esc(x)}</li>`).join('')}</ul></div>`);
+  TX.calcSteps.forEach((x, n) => setTimeout(() => { const li = app.querySelector(`.bsteps li[data-n="${n}"]`); if (li) li.classList.add('on'); const bp = app.querySelector('[data-el=bp]'); if (bp) bp.style.width = `${Math.round(((n + 1) / TX.calcSteps.length) * 100)}%`; }, 700 * (n + 1)));
+  setTimeout(() => { next(); window.scrollTo(0, 0); }, 700 * (TX.calcSteps.length + 1));
+}
+
 // --- 7. После «оплаты»: что человек получает. Тест с камерой — уточнение профиля внутри плана ---
 function plan() {
   set({ step: 'plan' });
-  const p = profile(st.a), s = p.strongest, [s1, s2] = p.sports;
+  const p = prof(), s = p.strongest, [s1, s2] = p.sports;
   const weeks = TX.weeks(SPORTS[s1.sport].name.toLowerCase(), SPORTS[s2.sport].name.toLowerCase());
   screen(`${betaBar()}<span class="badge">${esc(TX.paidBadge)}</span><h1 class="rtitle">${esc(TX.paidTitle)}</h1>
     <div class="strong"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
-    <div class="cam-box"><b>📷 ${esc(TX.camTitle)}</b><p>${esc(TX.camLead)}</p><button class="btn" data-act="cam">${esc(TX.camBtn)}</button><p class="small muted center">${esc(TX.camNote)}</p></div>
+    ${st.moves ? movesBox() : camBox()}
     <h2 class="sec-title">${esc(TX.sportsTitle)}</h2><div class="sports">${p.sports.map((x, n) => sportCard(x, true, `№ ${n + 1}`)).join('')}</div>
-    <h2 class="sec-title">${esc(TX.top3)}</h2><div class="mbars">${p.strengths.slice(0, 5).map(bar).join('')}</div><p class="small muted">${esc(TX.byAnswers)}</p>
+    <h2 class="sec-title">${esc(TX.top3)}</h2><div class="mbars">${p.strengths.slice(0, 5).map(bar).join('')}</div><p class="small muted">${esc(st.moves ? TX.refinedNote : TX.byAnswers)}</p>
     <ol class="plan weeks">${weeks.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ol>
     <div class="day1"><span class="tag">${esc(TX.day1)}</span><b>${esc(DAY1[s][0])}</b><p>${esc(DAY1[s][1])}</p></div>
     <div class="inside"><b class="pv-title">${esc(TX.checklistTitle)}</b><ul class="points">${TX.checklist.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    <p class="small muted">${esc(TX.note)}</p>`, { reset, cam: () => { log('cam_click'); toast(TX.camToast); } }); // живой тест не открываем: он шлёт события в боевую аналитику и пиксели
+    <p class="small muted">${esc(TX.note)}</p>`, { reset, cam: runCamera });
 }
 
 // --- Запуск: продолжаем с места остановки ---

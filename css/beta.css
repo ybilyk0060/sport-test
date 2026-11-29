@@ -92,3 +92,24 @@ ol.plan li { background: var(--bg); border-radius: 14px; padding: 12px 14px; dis
 .sticky-pay span { display: grid; font-size: 15px; }
 .sticky-pay small { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
 .sticky-pay .btn { width: auto; min-height: 48px; padding: 10px 22px; }
+/* Таймер крупнее цены в нижней полосе (как в тесте мышления, Юрий 29.11) */
+.sticky-pay { padding: 12px 16px calc(12px + var(--safe-b)); }
+.sticky-pay span { font-size: 14px; color: var(--muted); line-height: 1.2; }
+.sticky-pay span b { font-weight: 600; }
+.sticky-pay small { order: -1; font-size: 26px; line-height: 1.1; }
+.sticky-pay .btn { padding: 14px 26px; font-size: 19px; }
+/* Таймер в карточке цены тоже крупнее цены */
+.price-card .timer { font-size: 18px; padding: 7px 14px; white-space: nowrap; }
+@media (max-width: 360px) { .price-card .timer { white-space: normal; } }
+.pc-price b { font-size: 22px; }
+.praise { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 0; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, #fff3c9, #ffe6f0); font-size: 15px; line-height: 1.4; font-weight: 600; animation: praise-in .5s ease .25s both; }
+.praise i { font-style: normal; font-size: 20px; line-height: 1.2; }
+@keyframes praise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.wheel.tap { cursor: pointer; }
+.wheel.tap:active { filter: brightness(.96); }
+.badge.ok { background: #e9f6ef; color: #17603f; }
+.cam-box ul.cam-what { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14.5px; }
+.cam-box ul.cam-what li { display: flex; gap: 8px; } .cam-box ul.cam-what li::before { content: "•"; color: var(--accent); font-weight: 800; }
+.cam-box.done { background: #eefaf4; box-shadow: inset 0 0 0 1.5px #bfe8d6; }
+.cam-box.done ul.cam-what li::before { content: "✓"; color: var(--ok); }
+.cam-box .link { justify-self: start; padding: 4px 0; }
