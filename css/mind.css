@@ -266,3 +266,13 @@ button.wlink { cursor: pointer; }
 .wday.now .wst { color: var(--accent); }
 .wday.locked .wlink { opacity: .6; }
 .wday.locked .wst { color: var(--muted); font-weight: 500; font-size: 12px; text-align: right; }
+
+/* 30.11: выбор разово / подписка на одном экране */
+.plans { display: grid; gap: 10px; margin-bottom: 12px; }
+.plan-opt { display: flex; align-items: center; gap: 12px; padding: 14px; border: 2px solid #e2dcf7; border-radius: 16px; background: #fff; cursor: pointer; }
+.plan-opt input { flex: none; width: 22px; height: 22px; accent-color: #5b3fd6; margin: 0; }
+.plan-opt:has(input:checked) { border-color: #5b3fd6; background: #f6f3ff; }
+.po-txt { flex: 1; display: grid; gap: 3px; }
+.po-txt small { color: #6b6880; line-height: 1.35; }
+.po-price { flex: none; font-size: 1.15rem; }
+.price-card.pick-once .for-sub, .price-card.pick-sub .for-once { display: none; }

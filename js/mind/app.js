@@ -372,10 +372,10 @@ const wheelLive = () => !!(st.wheel && st.wheel.until && Date.now() < st.wheel.u
 // В тестовой копии (/beta/) вариант выбирается адресом ?ab=once или ?ab=sub.
 const ONCE = (CONFIG.paddleCheckout && CONFIG.paddleCheckout.prices[CUR] && CONFIG.paddleCheckout.prices[CUR].once) || null;
 function abPlan() {
+  // 30.11 решение Юрия: обе цены на одном экране, разовая отмечена; ?ab=once|sub на бете задаёт выбор
   const q = params.get('ab');
-  if (BETA && (q === 'once' || q === 'sub') && st.ab !== q) set({ ab: q });
-  if (!st.ab) { let r = Math.random(); try { const u = new Uint32Array(1); crypto.getRandomValues(u); r = u[0] / 4294967296; } catch { /* Math.random */ } set({ ab: (ONCE || BETA) && r < 0.5 ? 'once' : 'sub' }); }
-  return st.ab === 'once' && (ONCE || BETA) ? 'once' : 'sub';
+  if (BETA && (q === 'once' || q === 'sub') && !st.planQ) set({ planPick: q, planQ: 1 });
+  return st.planPick === 'sub' || !(ONCE || BETA) ? 'sub' : 'once';
 }
 function wheelHtml() {
   let acc = 0; const stops = []; const labels = [];
@@ -426,15 +426,15 @@ function resultBeta(note = '') {
     <div class="mbars ph-no-capture">${r.order.slice(0, 3).map((k) => bar(k, r.percent[k])).join('')}</div>
     <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
-    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(P.discount(off))}</span>` : ''}${live ? `<div class="timer" data-el="offer-timer">${esc(BT.wheelLeft(mmss(d - Date.now())))}</div>` : ''}
-      <div class="pc-row"><div><b>${esc(once ? BT.onceLabel : P.firstLabel(SUB.periodDays))}</b></div>
-      <div class="pc-price">${struck ? `<s>${esc(money(struck))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
-      <p class="renew">${esc(once ? BT.onceNote : P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}</p>
-      <p class="fine consent-line">${esc(once ? BT.onceFine(money(first)) : P.fine(money(first), money(PRICE.regular), SUB.periodDays))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
-      <button class="btn" data-act="pay">${esc(once ? BT.onceCta(money(first)) : P.cta(money(first)))}</button>
-      ${once ? '' : `<label class="remind small"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 ${esc(BT.remindLine)}</span></label>`}
+    <div class="price-card no-disc pick-${once ? 'once' : 'sub'}" data-el="pc">
+      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['once', 'sub'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${esc(money(first))}</b></label>`).join('')}</div>
+      <p class="fine consent-line for-once">${esc(BT.onceFine(money(first)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <p class="fine consent-line for-sub">${esc(P.fine(money(first), money(PRICE.regular), SUB.periodDays))} ${esc(P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <button class="btn for-once" data-act="pay" data-plan="once">${esc(BT.onceCta(money(first)))}</button>
+      <button class="btn for-sub" data-act="pay" data-plan="sub">${esc(P.cta(money(first)))}</button>
+      <label class="remind small for-sub"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 ${esc(BT.remindLine)}</span></label>
       <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
-      <p class="trust small center">🔒 ${esc(once ? P.trust.split(' · ').slice(1).join(' · ') : P.trust)}</p></div>
+      <p class="trust small center">🔒 ${esc(P.trust.split(' · ').slice(1).join(' · '))}</p></div>
     ${worries.length ? `<div class="cover"><b class="pv-title">${esc(BT.coverTitle(worries.length))}</b><ul class="points checks-list">${worries.map((k) => `<li><span><b>${esc(BT.worries[k])}.</b> ${esc(BT.cover[k])}.</span></li>`).join('')}</ul></div>` : ''}
     <ol class="plan weeks ph-no-capture"><li>${esc(plan[0])}</li>${plan.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ol>
     ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
@@ -442,7 +442,7 @@ function resultBeta(note = '') {
     <div class="inside"><b class="pv-title">${esc(BT.insideTitle)}</b><ul class="points locked-list">${BT.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
     <div class="rate" data-el="rate"><b>${esc(BT.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(BT.rateLo)}</span><span>${esc(BT.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
-    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${(once ? BT.faq.slice(1) : BT.faq).map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
     <p class="fine">${esc(D.disclaimer)}</p>
     ${legalLinks()}</div>
@@ -455,6 +455,7 @@ function resultBeta(note = '') {
     spin: (b) => spin(b),
     toprice: () => { track('sticky_click'); const c = app.querySelector(st.wheel || !WHEEL_ON ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     pay: (btn) => {
+      const once = btn.dataset.plan === 'once';
       // 30.11: поля email на экране цены нет, почту спрашивает окно Paddle (её же берёт сервер для письма и доступа)
       const email = '';
       if (!BETA) {
@@ -478,6 +479,8 @@ function resultBeta(note = '') {
     },
     again: () => retake(),
   });
+  const pcEl = app.querySelector('[data-el=pc]');
+  if (pcEl) pcEl.querySelectorAll('input[name=plan]').forEach((x) => x.addEventListener('change', () => { if (!x.checked) return; set({ planPick: x.value }); pcEl.classList.toggle('pick-once', x.value === 'once'); pcEl.classList.toggle('pick-sub', x.value === 'sub'); track('plan_pick', { plan: x.value }); }));
   const rmEl = app.querySelector('[data-el=remind]');
   if (rmEl) rmEl.addEventListener('change', () => { set({ remind: rmEl.checked }); track('remind_toggle', { on: rmEl.checked }); });
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
@@ -632,7 +635,7 @@ function daily(showDay = 0, quiet = false) {
   // Отметки «сделано» относятся к одной подписке: у новой подписки отсчёт дней начинается заново
   if (Math.abs((st.doneFor || 0) - st.sub.startedAt) > DAY) set({ done: st.doneFor ? {} : st.done, doneFor: st.sub.startedAt });
   const plan = dailyPlan(st.result.order);
-  const today = dayNumber(st.sub.startedAt);
+  const realDay = dayNumber(st.sub.startedAt), today = isOnce() ? Math.min(30, realDay) : realDay; // разовая покупка: 30 заданий, дальше новые только в подписке
   const day = showDay && showDay <= today ? showDay : today;
   const card = D.cards.find((c) => c.id === plan[(day - 1) % plan.length]);
   const age = st.intro.age || '6-8';
@@ -655,7 +658,7 @@ function daily(showDay = 0, quiet = false) {
     ${isDone ? `<p class="box center" id="done-box"><b>✓ ${esc(day === today ? T.daily.doneMsg : T.daily.doneOld)}</b></p>` : `<button class="btn" data-act="done">${esc(T.daily.done)}</button>`}
     ${day !== today ? `<button class="btn line" data-act="today">${esc(T.daily.today)}</button>` : ''}
     ${doneDays.length ? `<div class="row stats"><span>🔥 ${esc(T.daily.streak(streak(doneDays, today)))}</span><span>${esc(T.daily.total(doneDays.length))}</span></div>` : ''}
-    ${today > plan.length ? `<p class="small muted">${esc(T.daily.finished)}</p>` : ''}
+    ${today > plan.length || (isOnce() && realDay > 30) ? `<p class="small muted">${esc(T.daily.finished)}</p>` : ''}
     ${earlier.length ? `<h2 class="sec-title">${esc(T.daily.earlier)}</h2><div class="days">${earlier.map((n) => { const c = D.cards.find((y) => y.id === plan[(n - 1) % plan.length]); return `<button class="day" data-act="open" data-n="${n}"><span>${esc(T.daily.title(n))}</span><b>${esc(c.title)}</b><em>${st.done[n] ? '✓' : esc(T.daily.missed)}</em></button>`; }).join('')}</div>` : ''}
     <div class="grow"></div><button class="btn ghost" data-act="back">${esc(T.daily.back)}</button>`, {
     back: () => report(),
