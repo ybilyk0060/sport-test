@@ -2,8 +2,9 @@
 // Чтобы подключить сервер: реализовать те же методы в новом адаптере и выбрать его в CONFIG.storage.
 // Сохраняем: ответы квиза, баллы, состояние подписки и выполненные тренировки, события пути. Видео и точки тела — никогда.
 
-import { CONFIG } from './config.js';
-import { detectEnv } from './env.js';
+import { CONFIG } from './config.js?v=d182b1b-mx34snko';
+import { detectEnv } from './env.js?v=d182b1b-mx34snko';
+import { send } from './analytics.js?v=d182b1b-mx34snko';
 
 const NS = 'sporttest.v1.';
 const mem = {};
@@ -48,6 +49,7 @@ export function track(name, props = {}) {
   const ev = { t: new Date().toISOString(), sid: state.sid, name, browser: env.browser, platform: env.platform, inApp: env.inApp, ...props };
   store.appendEvent(ev);
   if (window.__debugLog) window.__debugLog(ev);
+  send(name, ev);
   return ev;
 }
 
