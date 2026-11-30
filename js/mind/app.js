@@ -210,7 +210,7 @@ function needWithdrawal() {
 const bar = (k, p, locked = false) => `<div class="mbar${locked ? ' locked' : ''}"><span>${esc(typeName(k))}</span><i><b style="width:${locked ? 30 : Math.max(6, p)}%"></b></i><em>${locked ? '🔒' : ''}</em></div>`;
 // Полный отчёт: у каждой из 8 областей уровень словами (без нулей и процентов) и одна строка о ней; у тихих областей подсказка, как её разбудить
 const level = (r, k) => { const i = r.order.indexOf(k), p = r.percent[k]; return i === 0 ? 0 : p >= 45 || i === 1 ? 1 : p >= 20 ? 2 : 3; };
-const area = (r, k) => { const lv = level(r, k); return `<div class="area lv${lv}"><div class="area-head"><b>${ICON[k]} ${esc(typeName(k))}</b><span class="lv-chip">${esc(XT.levels[lv])}</span></div><i class="area-bar"><b style="width:${Math.max(12, r.percent[k])}%"></b></i><p>${esc(D.types[k].tagline)}.</p>${lv >= 2 ? `<p class="wake small"><b>💡 ${esc(XT.wakeLabel)}</b><br>${esc(XT.wake[k])}</p>` : ''}</div>`; }; // 30.11: каждая шкала отдельной карточкой, совет отдельным блоком (раньше сплошной текст)
+const area = (r, k) => { const lv = level(r, k); return `<div class="area lv${lv}"><div class="area-head"><b><img class="area-art" src="img/mind/types/${k}.webp" alt="" loading="lazy" decoding="async">${esc(typeName(k))}</b><span class="lv-chip">${esc(XT.levels[lv])}</span></div><i class="area-bar"><b style="width:${Math.max(12, r.percent[k])}%"></b></i><p>${esc(D.types[k].tagline)}.</p>${lv >= 2 ? `<p class="wake small"><b>💡 ${esc(XT.wakeLabel)}</b><br>${esc(XT.wake[k])}</p>` : ''}</div>`; }; // 30.11: каждая шкала отдельной карточкой, совет отдельным блоком (раньше сплошной текст)
 // Заметки о характере: только по шкалам, где ответ заметно выше или ниже середины
 const temperNotes = () => Object.keys(XT.temper).map((k) => { const v = Number(st.sliders[k]); return v >= 4 ? XT.temper[k].hi : v >= 1 && v <= 2 ? XT.temper[k].lo : ''; }).filter(Boolean);
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -218,7 +218,8 @@ const actList = (text) => `<ul class="points">${text.split(/,\s+/).map((a) => `<
 // Две верхние шкалы разделяет не больше одного ответа: показываем их как равные, а не «главную» и «вторую»
 const blend = (r) => !!(r.points && r.points[r.primary] - r.points[r.secondary] <= 2);
 function typeCard(r) {
-  return `<div class="strong mind-type ph-no-capture"><span class="ic" aria-hidden="true">${ICON[r.primary]}</span><small>${esc(T.result.kicker(''))}</small><b>${esc(typeName(r.primary))}</b><span>${esc(D.types[r.primary].tagline)}</span>${shadeTag(r)}</div>
+  // 30.11: у каждого типа своя иллюстрация (Arcads, стиль картинок анкеты)
+  return `<div class="strong mind-type has-art ph-no-capture"><div class="type-art"><img src="img/mind/types/${r.primary}.webp" alt="" width="800" height="447" decoding="async"></div><span class="ic" aria-hidden="true">${ICON[r.primary]}</span><small>${esc(T.result.kicker(''))}</small><b>${esc(typeName(r.primary))}</b><span>${esc(D.types[r.primary].tagline)}</span>${shadeTag(r)}</div>
     <p class="second ph-no-capture"><span class="muted">${esc(blend(r) ? T.result.blend : T.result.second)}${LANG === 'fr' ? '\u00a0' : ''}:</span> <b>${esc(typeName(r.secondary))}</b></p>`;
 }
 
