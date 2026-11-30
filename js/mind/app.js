@@ -426,6 +426,7 @@ function resultBeta(note = '') {
     <p class="lead ph-no-capture">${esc(fill(xr.about))}</p>
     <h2 class="sec-title">${esc(T.result.top)}</h2>
     <div class="mbars ph-no-capture">${r.order.slice(0, 3).map((k) => bar(k, r.percent[k])).join('')}</div>
+    <div class="rate" data-el="rate"><b>${esc(BT.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(BT.rateLo)}</span><span>${esc(BT.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
     <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
     <div class="price-card no-disc pick-${once ? 'once' : 'sub'}" data-el="pc">
@@ -443,7 +444,6 @@ function resultBeta(note = '') {
     <div class="now-later"><div><b>${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
     <div class="inside"><b class="pv-title">${esc(BT.insideTitle)}</b><ul class="points locked-list">${BT.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
-    <div class="rate" data-el="rate"><b>${esc(BT.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(BT.rateLo)}</span><span>${esc(BT.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
     <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
     <p class="fine">${esc(D.disclaimer)}</p>
