@@ -7,12 +7,12 @@ const N = ' ';
 export const UI = {
   en: {
     lang: 'en',
-    title: 'What kind of thinker is your child? A 3-minute test for parents',
+    title: 'What kind of thinker is your child? A 5-minute test for parents',
     land: {
       kicker: 'For parents of children aged 3 to 12',
       h1: 'What kind of thinker is your child?',
       sub: 'Answer a few questions about everyday life and see your child’s thinking style, their strengths and the activities that fit.',
-      facts: [['3 min', 'You answer, your child isn’t needed'], ['No sign-up', 'result right away'], ['8 styles', 'one fits your child best']],
+      facts: [['≈5 min', 'You answer, your child isn’t needed'], ['No sign-up', 'result right away'], ['8 styles', 'one fits your child best']],
       typesH: 'Which of the 8 is your child?',
       cta: 'Start the test',
       note: 'This is not a medical or psychological assessment. It describes interests and strengths as you see them.',
@@ -88,7 +88,7 @@ export const UI = {
       duoLead: '10 questions about you. See how your style meets your child’s.',
       duoCta: 'Take the mini-test',
       appsSoon: 'Coming soon: premium in our apps Kidsney, Kidsney Zoo and Chill Move will become part of your subscription at no extra cost. We’ll email you when it’s ready.',
-      needTest: 'Your subscription is active. Take the 3-minute test to open the report.',
+      needTest: 'Your subscription is active. Take the 5-minute test to open the report.',
     },
     daily: {
       need: 'You need:', why: 'What it builds:', tip: 'Tip for you:',
@@ -119,12 +119,12 @@ export const UI = {
 
   de: {
     lang: 'de',
-    title: 'Welcher Denktyp ist Ihr Kind? Ein 3-Minuten-Test für Eltern',
+    title: 'Welcher Denktyp ist Ihr Kind? Ein 5-Minuten-Test für Eltern',
     land: {
       kicker: 'Für Eltern von Kindern von 3 bis 12 Jahren',
       h1: 'Welcher Denktyp ist Ihr Kind?',
       sub: 'Beantworten Sie ein paar Fragen aus dem Alltag und sehen Sie den Denkstil Ihres Kindes, seine Stärken und passende Aktivitäten.',
-      facts: [['3 Min.', 'Sie antworten, Ihr Kind muss nicht dabei sein'], ['Ohne Anmeldung', 'Ergebnis sofort'], ['8 Denkstile', 'einer passt am besten zu Ihrem Kind']],
+      facts: [['≈5 Min.', 'Sie antworten, Ihr Kind muss nicht dabei sein'], ['Ohne Anmeldung', 'Ergebnis sofort'], ['8 Denkstile', 'einer passt am besten zu Ihrem Kind']],
       typesH: 'Welcher der 8 ist Ihr Kind?',
       cta: 'Test starten',
       note: 'Dies ist keine medizinische oder psychologische Beurteilung. Der Test beschreibt Interessen und Stärken so, wie Sie sie beobachten.',
@@ -200,7 +200,7 @@ export const UI = {
       duoLead: '10 Fragen über Sie. Sehen Sie, wie Ihr Stil auf den Ihres Kindes trifft.',
       duoCta: 'Mini-Test machen',
       appsSoon: 'Bald: Premium in unseren Apps Kidsney, Kidsney Zoo und Chill Move wird ohne Aufpreis Teil Ihres Abos. Wir geben per E-Mail Bescheid, sobald es so weit ist.',
-      needTest: 'Ihr Abo ist aktiv. Machen Sie den 3-Minuten-Test, um den Bericht zu öffnen.',
+      needTest: 'Ihr Abo ist aktiv. Machen Sie den 5-Minuten-Test, um den Bericht zu öffnen.',
     },
     daily: {
       need: 'Sie brauchen:', why: 'Das wird gefördert:', tip: 'Tipp für Sie:',
@@ -230,12 +230,12 @@ export const UI = {
 
   fr: {
     lang: 'fr',
-    title: `Quel est le style de pensée de votre enfant${N}? Un test de 3 minutes pour les parents`,
+    title: `Quel est le style de pensée de votre enfant${N}? Un test de 5 minutes pour les parents`,
     land: {
       kicker: 'Pour les parents d’enfants de 3 à 12 ans',
       h1: `Quel est le style de pensée de votre enfant${N}?`,
       sub: 'Répondez à quelques questions sur la vie de tous les jours et découvrez le style de pensée de votre enfant, ses points forts et les activités adaptées.',
-      facts: [['3 min', 'Vous répondez, sans votre enfant'], ['Sans inscription', 'résultat immédiat'], ['8 styles', 'l’un correspond le mieux à votre enfant']],
+      facts: [['≈5 min', 'Vous répondez, sans votre enfant'], ['Sans inscription', 'résultat immédiat'], ['8 styles', 'l’un correspond le mieux à votre enfant']],
       typesH: `Lequel des 8 est celui de votre enfant${N}?`,
       cta: 'Commencer le test',
       note: 'Ce test n’est pas une évaluation médicale ou psychologique. Il décrit les centres d’intérêt et les points forts tels que vous les observez.',
@@ -311,7 +311,7 @@ export const UI = {
       duoLead: '10 questions sur vous. Découvrez comment votre style s’accorde avec celui de votre enfant.',
       duoCta: 'Faire le mini-test',
       appsSoon: `Bientôt${N}: l’accès premium à nos applications Kidsney, Kidsney Zoo et Chill Move fera partie de votre abonnement, sans supplément. Nous vous préviendrons par e-mail.`,
-      needTest: 'Votre abonnement est actif. Faites le test de 3 minutes pour ouvrir le rapport.',
+      needTest: 'Votre abonnement est actif. Faites le test de 5 minutes pour ouvrir le rapport.',
     },
     daily: {
       need: `Il vous faut${N}:`, why: `Ce que cela développe${N}:`, tip: `Conseil pour vous${N}:`,
@@ -341,12 +341,12 @@ export const UI = {
 
   ru: {
     lang: 'ru',
-    title: 'Какой тип мышления у вашего ребёнка? Тест на 3 минуты для родителей',
+    title: 'Какой тип мышления у вашего ребёнка? Тест на 5 минут для родителей',
     land: {
       kicker: 'Для родителей детей от 3 до 12 лет',
       h1: 'Какой тип мышления у вашего ребёнка?',
       sub: 'Ответьте на несколько вопросов о повседневной жизни и узнайте тип мышления ребёнка, его сильные стороны и подходящие занятия.',
-      facts: [['3 минуты', 'Отвечаете вы, ребёнок рядом не нужен'], ['Без регистрации', 'результат сразу'], ['8 типов', 'один подходит вашему ребёнку больше всего']],
+      facts: [['≈5 минут', 'Отвечаете вы, ребёнок рядом не нужен'], ['Без регистрации', 'результат сразу'], ['8 типов', 'один подходит вашему ребёнку больше всего']],
       typesH: 'Какой из 8 типов у вашего ребёнка?',
       cta: 'Начать тест',
       note: 'Это не медицинская и не психологическая оценка. Тест описывает интересы и сильные стороны так, как их видите вы.',
@@ -422,7 +422,7 @@ export const UI = {
       duoLead: '10 вопросов о вас. Узнайте, как ваш стиль сочетается со стилем ребёнка.',
       duoCta: 'Пройти мини-тест',
       appsSoon: 'Скоро: премиум в наших приложениях Kidsney, Kidsney Zoo и Chill Move войдёт в вашу подписку без доплаты. Сообщим на email.',
-      needTest: 'Подписка активна. Пройдите тест на 3 минуты, чтобы открыть отчёт.',
+      needTest: 'Подписка активна. Пройдите тест на 5 минут, чтобы открыть отчёт.',
     },
     daily: {
       need: 'Понадобится:', why: 'Что развивает:', tip: 'Подсказка родителю:',
