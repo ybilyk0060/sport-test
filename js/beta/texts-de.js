@@ -151,6 +151,14 @@ export const TX = {
   },
   exSkipped: 'übersprungen', exEasy: '(leichtere Variante, auf den Knien)',
   checklistTitle: 'So wählen Sie einen Verein', checklist: ['Gehen Sie zu einem Probetraining und achten Sie darauf, wie der Trainer mit Kindern spricht', 'Fragen Sie, wie groß die Gruppe ist und wie nach Alter eingeteilt wird', 'Klären Sie, wann die ersten Wettkämpfe sind und ob sie Pflicht sind', 'Fragen Sie Ihr Kind nach drei Einheiten: Willst du wieder hin?'],
+  // Правки 30.11 (аудит, Юрий «ок»): первый экран, план без вопросов «сколько минут», факты у кнопки оплаты
+  v3: {
+    must: 'Schritt 1: nur Fragen, etwa 2 Minuten. Ihr Kind wird noch nicht gebraucht.',
+    lead: 'Sie sehen sofort ein vorläufiges Profil. Schritt 2, wenn Ihr Kind dabei ist: 3 Minuten Übungen vor der Handykamera. Die KI analysiert die Bewegungsmechanik und verfeinert Profil und Sportarten.',
+    points: ['16 Fragen zu Ihrem Kind, etwa 2 Minuten', 'Kameraübungen später, wann es Ihnen passt (freiwillig)', 'Das Video wird auf dem Handy verarbeitet und nicht hochgeladen'],
+    planSub: 'Training zu Hause 3× pro Woche, 7–10 Minuten, dazu Spiele und Probetrainings. Ohne Geräte.',
+    facts: (regular) => ['3 Tage vor jeder Verlängerung erhalten Sie eine E-Mail', 'Jederzeit mit 2 Klicks kündbar über „Verträge hier kündigen“', `Nach den ersten 30 Tagen: ${regular} alle 30 Tage`],
+  },
   betaBar: 'Testversion', betaReset: 'Neu starten',
 };
 

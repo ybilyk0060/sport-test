@@ -23,7 +23,14 @@ const PRICE = LIVE ? LV.CONFIG.subscription.prices[CUR] : { USD: { first: 14.99,
 const OFFER_MIN = 15, PERIOD = 30;
 // Скидки Paddle под цены колеса (js/config.js paddleCheckout.prices[CUR].wheel). Без них на основном сайте колесо не показываем.
 const WHEEL_IDS = LIVE ? ((LV.CONFIG.paddleCheckout && LV.CONFIG.paddleCheckout.prices[CUR] && LV.CONFIG.paddleCheckout.prices[CUR].wheel) || null) : null;
-const WHEEL_ON = !LIVE || !!WHEEL_IDS;
+let WHEEL_ON = !LIVE || !!WHEEL_IDS;
+// Правки 30.11 по аудиту (Юрий «1 ок, 4 ок, 6 ок»): пока только в тестовой версии /beta/ (на основном — после его «ок» в ветке).
+// На основном сайте можно посмотреть заранее: ?v3=1.
+const V3 = !LIVE || (() => { try { return new URLSearchParams(location.search).get('v3') === '1'; } catch { return false; } })();
+const TXL = V3 ? { ...TX, ...TX.v3 } : TX; // первый экран
+// Юрий 30.11: «колесо убрать и без него» — цена без колеса; «пункт 3 давай» — результат открыт полностью (все 3 вида спорта с причинами),
+// цена ниже результата, таймер не на первом экране (короткая карточка цены после видов спорта, нижняя полоса — только когда её пролистали).
+if (V3) WHEEL_ON = false;
 document.documentElement.lang = LANG;
 document.body.classList.add('fv2'); // стили новой воронки (css/beta.css) — только под этим классом
 const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -56,7 +63,7 @@ function start() { track('quiz_start', { lang: LANG }); warmCamera(false); set({
 function landing() {
   set({ step: 'landing' });
   // Как на действующем тесте: ролик в углу (ребёнок делает упражнения перед камерой) и выделенная строка «вместе с ребёнком»
-  screen(funnelLanding({ TX, lang: LANG, langs: LANGS, href: (l) => (LIVE ? `?lang=${l}` : `beta/?lang=${l}`) }), { start });
+  screen(funnelLanding({ TX: TXL, lang: LANG, langs: LANGS, href: (l) => (LIVE ? `?lang=${l}` : `beta/?lang=${l}`) }), { start });
 }
 
 // --- 2. Анкета: 16 вопросов со смайлами, 2 инфо-экрана ---
@@ -113,7 +120,7 @@ function pre() {
     <div class="opts multi emo ph-no-capture">${WORRIES.map(([k, label, em]) => `<button class="opt${sel.has(k) ? ' sel' : ''}" data-act="tog" data-k="${k}"><i class="em" aria-hidden="true">${em}</i><span>${esc(label)}</span></button>`).join('')}</div>
     <div class="grow"></div><button class="btn" data-act="go">${esc(TX.next)}</button>`, {
     tog: (b0) => { const b = b0.closest('.opt') || b0; const k = b.dataset.k; if (sel.has(k)) sel.delete(k); else sel.add(k); b.classList.toggle('sel', sel.has(k)); set({ worries: [...sel] }); },
-    go: () => { set({ worries: [...sel], pre: 'build' }); track('worries_done', { n: sel.size }); pre(); },
+    go: () => { set({ worries: [...sel], pre: V3 ? 'done' : 'build' }); track('worries_done', { n: sel.size }); pre(); },
   });
 }
 function build() {
@@ -201,7 +208,7 @@ function pay(btn, first) {
   const { store, pay: P } = LV;
   const orderId = P.newOrderId(store.state.sid);
   // Цена с колеса списывается только через свою скидку Paddle; 14.99 — обычная скидка первого платежа; после таймера — полная цена
-  const wheelId = discountOn() && st.wheel && st.wheel.price < PRICE.first && WHEEL_IDS ? WHEEL_IDS[st.wheel.price.toFixed(2)] : null;
+  const wheelId = WHEEL_ON && discountOn() && st.wheel && st.wheel.price < PRICE.first && WHEEL_IDS ? WHEEL_IDS[st.wheel.price.toFixed(2)] : null;
   const amount = wheelId ? st.wheel.price : discountOn() ? PRICE.first : PRICE.regular;
   // Для прежней программы после оплаты: анкета в её формате, результаты упражнений (если были), сумма; шаг 'funnel' — не её экран
   store.setState({ quiz: liveQuiz(st.a), results: (st.moves && st.moves.raw) || null, email, orderId, orderAt: Date.now(), payAmount: amount, payCurrency: CUR, step: 'funnel',
@@ -229,21 +236,24 @@ function result() {
   const weeks = TX.weeks(lc(SPORTS[s1.sport].name), lc(SPORTS[s2.sport].name));
   const rateMsg = () => (st.rate ? `<p class="small rate-msg">${esc(st.rate >= 4 ? TX.rateHigh : TX.rateLow)}</p>` : '');
   const P = LIVE ? LV.T.paywall : null;
+  const miniCard = `<div class="price-mini2" data-el="price-mini"><div><small>${esc(TX.stickyLabel)}</small><b>${esc(money(first))}</b>${struck ? ` <s>${esc(money(struck))}</s>` : ''}${on ? `<span class="tchip" data-el="offer-timer2">${esc(mmss(offerLeftMs()))}</span>` : ''}</div><button class="btn" data-act="tocard">${esc(TX.cta2)}</button></div>`;
+  const sportsHtml = V3 ? p.sports.map((x, n) => sportCard(x, true, n ? `№ ${n + 1}` : TX.sportOpen)).join('') : `${sportCard(s1, true, TX.sportOpen)}${p.sports.slice(1).map((x) => sportCard(x, false, TX.sportLocked)).join('')}`;
   screen(`${betaBar()}<span class="badge${st.moves ? ' ok' : ''}">${esc(st.moves ? TX.badgeRefined : TX.badge)}</span><h1 class="rtitle">${esc(TX.resultTitle)}</h1>
     <div class="strong ph-no-capture"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
     <h2 class="sec-title">${esc(TX.top3)}</h2><div class="mbars ph-no-capture">${p.top.map(bar).join('')}</div><p class="small muted">${esc(st.moves ? TX.refinedNote : TX.byAnswers)}</p>
-    <div class="price-mini2" data-el="price-mini"><div><small>${esc(TX.stickyLabel)}</small><b>${esc(money(first))}</b>${struck ? ` <s>${esc(money(struck))}</s>` : ''}${on ? `<span class="tchip" data-el="offer-timer2">${esc(mmss(offerLeftMs()))}</span>` : ''}</div><button class="btn" data-act="tocard">${esc(TX.cta2)}</button></div>
+    ${V3 ? '' : miniCard}
     ${st.moves ? movesBox() : camBox()}
     <h2 class="sec-title">${esc(TX.sportsTitle)}</h2>
-    <div class="sports ph-no-capture">${sportCard(s1, true, TX.sportOpen)}${p.sports.slice(1).map((x) => sportCard(x, false, TX.sportLocked)).join('')}</div>
+    <div class="sports ph-no-capture">${sportsHtml}</div>
+    ${V3 ? miniCard : ''}
     <div class="rate" data-el="rate"><b>${esc(TX.rateQ)}</b><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<button class="${st.rate === n ? 'sel' : ''}" data-act="rate" data-n="${n}">${n}</button>`).join('')}</div><div class="rate-ends small muted"><span>${esc(TX.rateLo)}</span><span>${esc(TX.rateHi)}</span></div><div data-el="ratemsg">${rateMsg()}</div></div>
     <div class="paywall" id="paywall"><h2>${esc(TX.planTitle(lc(QUAL[s].name)))}</h2>
-    <p class="muted">${esc(TX.planSub(TX.mins[st.mins ?? 1], TX.whenIn[st.when ?? 2]))}</p>
+    <p class="muted">${esc(V3 ? TX.v3.planSub : TX.planSub(TX.mins[st.mins ?? 1], TX.whenIn[st.when ?? 2]))}</p>
     ${worries.length ? `<div class="cover ph-no-capture"><b class="pv-title">${esc(TX.coverTitle(worries.length))}</b><ul class="points">${worries.map((k) => `<li><span><b>${esc(WORRIES.find((w) => w[0] === k)[1])}.</b> ${esc(COVER[k][0].toUpperCase() + COVER[k].slice(1))}.</span></li>`).join('')}</ul></div>` : ''}
     <ol class="plan weeks ph-no-capture">${weeks.map(([t, x], n) => `<li${n ? ' class="blur" aria-hidden="true"' : ''}><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ol>
     <div class="day1"><span class="tag">${esc(TX.day1)}</span><b>${esc(DAY1[s][0])}</b><p>${esc(DAY1[s][1])}</p><p class="small center muted">🔒 ${esc(TX.dayLocked)}</p></div>
     <div class="now-later"><div><b>${esc(TX.nowTitle)}</b><ul>${TX.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(TX.laterTitle)}</b><ul>${TX.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
-    <div class="inside"><b class="pv-title">${esc(TX.insideTitle)}</b><ul class="points locked-list">${TX.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="inside"><b class="pv-title">${esc(TX.insideTitle)}</b><ul class="points locked-list">${(V3 ? TX.inside.slice(1) : TX.inside).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
     <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(TX.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(TX.timer(mmss(offerLeftMs())))}</div>` : `<div class="timer over">${esc(TX.timerOver)}</div>`}
       <div class="pc-row"><div><b>${esc(TX.firstLabel)}</b></div><div class="pc-price">${struck ? `<s>${esc(money(struck))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
@@ -251,6 +261,7 @@ function result() {
       <label class="email-field"><span class="small">${esc(TX.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(TX.emailPh)}"></label>
       ${needWithdrawal() ? `<label class="check small"><input type="checkbox" data-el="withdrawal"><span>${esc(P.withdrawal)}${P.withdrawalLink ? ` <a href="${P.withdrawalLink.href}" target="_blank" rel="noopener">${esc(P.withdrawalLink.text)}</a>` : ''}</span></label>` : ''}
       <button class="btn" data-act="pay">${esc(LIVE ? P.cta(money(first)) : TX.cta(money(first)))}</button>
+      ${V3 ? `<ul class="pay-facts">${TX.v3.facts(money(PRICE.regular)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${LIVE ? '' : `<p class="guarantee small">🛡️ ${esc(TX.guarantee)}</p>`}
       <p class="trust small center">🔒 ${esc(LIVE ? P.trust : TX.trust)}</p></div>
     ${LIVE ? `<p class="fine">${esc(P.fine(money(first), money(PRICE.regular), PERIOD))}</p>` : ''}
@@ -269,8 +280,11 @@ function result() {
   const emailEl = app.querySelector('[data-el=email]');
   if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
-  if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
   const mini = app.querySelector('[data-el=price-mini]');
+  let pcBelow = false, miniPassed = !V3;
+  const stickyOn = () => { if (sticky) sticky.classList.toggle('on', pcBelow && miniPassed); };
+  if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; pcBelow = !e.isIntersecting && e.boundingClientRect.top > 0; stickyOn(); }, { threshold: 0.05 }).observe(pc);
+  if (V3 && mini && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; miniPassed = !e.isIntersecting && e.boundingClientRect.top < 0; stickyOn(); }, { threshold: 0 }).observe(mini);
   const seen = () => { if (on) startOffer(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } };
   if ((pc || mini) && 'IntersectionObserver' in window) {
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); seen(); } }, { threshold: 0.3 });

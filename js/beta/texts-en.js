@@ -151,6 +151,14 @@ export const TX = {
   },
   exSkipped: 'skipped', exEasy: '(easier version, from the knees)',
   checklistTitle: 'How to choose a club', checklist: ['Go to a trial class and watch how the coach talks to kids', 'Ask how many kids are in a group and how they split by age', 'Find out when the first competitions are and whether they’re required', 'After three sessions, ask your child: want to go again?'],
+  // Правки 30.11 (аудит, Юрий «ок»): первый экран, план без вопросов «сколько минут», факты у кнопки оплаты
+  v3: {
+    must: 'Step 1: questions only, about 2 minutes. Your child isn’t needed yet.',
+    lead: 'You see a preliminary profile right away. Step 2, whenever your child is around: 3 minutes of exercises in front of the phone camera. AI analyses their movement mechanics and refines the profile and the sports.',
+    points: ['16 questions about your child, about 2 minutes', 'Camera exercises later, when it suits you (optional)', 'Video is processed on your phone and never uploaded'],
+    planSub: 'Home training 3 times a week, 7–10 minutes, plus games and trial classes. No equipment.',
+    facts: (regular) => ['We email you 3 days before each renewal', 'Cancel anytime in 2 taps under “My subscription”', `After the first 30 days: ${regular} every 30 days`],
+  },
   betaBar: 'Test version', betaReset: 'Start over',
 };
 
