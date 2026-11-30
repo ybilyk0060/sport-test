@@ -238,8 +238,9 @@ ol.plan.weeks .blur, .locked-list .blur { filter: blur(5px); user-select: none; 
 .opts.multi .opt span { flex: 1; }
 .opts.pics { grid-template-columns: 1fr 1fr; }
 .opts.pics .opt { padding: 0; overflow: hidden; display: grid; align-content: start; text-align: center; min-height: 0; }
-.opts.pics .opt img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #fdf3e1; }
-.opts.pics .opt span { padding: 8px 8px 10px; font-size: 13.5px; line-height: 1.25; }
+.opts.pics { gap: 8px; }
+.opts.pics .opt img { display: block; width: 100%; height: clamp(64px, 13vh, 104px); object-fit: cover; background: #fdf3e1; } /* 30.11: 6 картинок на один экран iPhone */
+.opts.pics .opt span { padding: 6px 6px 8px; font-size: 13px; line-height: 1.2; }
 .plans { display: grid; gap: 8px; }
 .plan-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
 .plan-opt.sel { box-shadow: inset 0 0 0 2.5px var(--accent); background: var(--accent-soft); }

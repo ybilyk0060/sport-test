@@ -7,7 +7,9 @@
 import KEY from './key.js?v=2ce86a3-mx36rt2s';
 
 export const SCALES = KEY.scales;
-const MAX = 2 * KEY.questions.filter((q) => q.scales.includes(SCALES[0])).length;
+// 30.11: в двух вопросах с картинками показываем 6 вариантов из 8 (все помещаются на экран). Скрыты разные шкалы, максимум считается по каждой шкале
+export const HIDE = { q1: ['leader', 'helper'], q2: ['explorer', 'mover'] };
+const MAXS = Object.fromEntries(SCALES.map((s) => [s, 2 * KEY.questions.filter((q) => q.scales.includes(s) && !(HIDE[q.id] || []).includes(s)).length]));
 
 export function score(answers, sliders) {
   const pts = Object.fromEntries(SCALES.map((s) => [s, 0]));
@@ -25,7 +27,7 @@ export function score(answers, sliders) {
     for (const s of scales) { pts[s] += (v - 3) * 0.5; linked[s] = Math.max(linked[s], v); }
   }
   const order = [...SCALES].sort((a, b) => pts[b] - pts[a] || linked[b] - linked[a] || (firstPick[a] ?? 99) - (firstPick[b] ?? 99) || SCALES.indexOf(a) - SCALES.indexOf(b));
-  const percent = Object.fromEntries(SCALES.map((s) => [s, Math.min(100, Math.round((100 * Math.max(pts[s], 0)) / MAX))]));
+  const percent = Object.fromEntries(SCALES.map((s) => [s, Math.min(100, Math.round((100 * Math.max(pts[s], 0)) / MAXS[s]))]));
   const e = Number(sliders.energy), p = Number(sliders.pace);
   const avg = e >= 1 && p >= 1 ? (e + p) / 2 : 3;
   return { points: pts, percent, order, primary: order[0], secondary: order[1], shade: avg >= 3.5 ? 'swift' : avg <= 2.5 ? 'calm' : null };

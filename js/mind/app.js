@@ -10,7 +10,7 @@ import { track as trackRaw, state as visitor } from '../store.js?v=2ce86a3-mx36r
 import { initConsent, sendLead, screenView } from '../analytics.js?v=2ce86a3-mx36rt2s';
 import * as subapi from '../subapi.js?v=2ce86a3-mx36rt2s';
 import { UI } from './texts.js?v=2ce86a3-mx36rt2s';
-import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=2ce86a3-mx36rt2s';
+import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=2ce86a3-mx36rt2s';
 import { X } from './extra.js?v=2ce86a3-mx36rt2s';
 import { B } from './beta.js?v=2ce86a3-mx36rt2s';
 
@@ -140,9 +140,11 @@ function quiz() {
     set({ i: i + 1 }); quiz();
   };
   const back = () => { if (i === 0) return landing(); set({ i: i - 1 }); quiz(); };
-  const em = FUNNEL ? (id.startsWith('s:') ? EMOJI.scale : EMOJI[id]) || [] : [];
   const qq = D.questions.find((x) => x.id === id);
-  const pics = FUNNEL && qq && PIC_Q[id] ? qq.options.map((o) => `img/mind/quiz/${PIC_Q[id]}-${o.scale}.webp`) : null;
+  const vis = qq ? qq.options.map((o, k) => k).filter((k) => !(HIDE[id] || []).includes(qq.options[k].scale)) : null; // индексы показанных вариантов в исходном списке
+  const em0 = FUNNEL ? (id.startsWith('s:') ? EMOJI.scale : EMOJI[id]) || [] : [];
+  const em = vis && em0.length ? vis.map((k) => em0[k]) : em0;
+  const pics = FUNNEL && qq && PIC_Q[id] ? vis.map((k) => `img/mind/quiz/${PIC_Q[id]}-${qq.options[k].scale}.webp`) : null;
   const opts = (list, sel, cls = '') => `<div class="opts ph-no-capture ${cls}${pics ? ' pics' : em.length ? ' emo' : ''}">${list.map((x, n) => `<button class="opt${sel === n ? ' sel' : ''}" data-act="pick" data-n="${n}">${pics ? `<img src="${pics[n]}" alt="" loading="lazy" decoding="async">` : em[n] ? `<i class="em" aria-hidden="true">${em[n]}</i>` : ''}<span>${esc(x)}</span></button>`).join('')}</div>`;
   if (id === 'name') {
     screen(`${head}<h1 class="qtitle">${esc(T.intro.nameQ)}</h1>
@@ -161,7 +163,7 @@ function quiz() {
   else if (id === 'gender') { title = D.intro.genderQ; list = D.intro.genders; sel = st.intro.gender; cls = 'two'; save = (n) => set({ intro: { ...st.intro, gender: n } }); }
   else if (id === 'goal') { title = D.goal.text; list = D.goal.options.map((o) => o.text); sel = D.goal.options.findIndex((o) => o.id === st.goal); save = (n) => set({ goal: D.goal.options[n].id }); }
   else if (id.startsWith('s:')) { const k = id.slice(2); title = D.sliders.items.find((s) => s.id === k).text; lead = T.quiz.sliderLead; list = D.sliders.labels; sel = (st.sliders[k] || 0) - 1; cls = 'scale'; save = (n) => set({ sliders: { ...st.sliders, [k]: n + 1 } }); }
-  else { const q = D.questions.find((x) => x.id === id); title = q.text; list = q.options.map((o) => o.text); sel = st.answers[id]; save = (n) => set({ answers: { ...st.answers, [id]: n } }); }
+  else { const q = D.questions.find((x) => x.id === id); title = q.text; list = vis.map((k) => q.options[k].text); sel = vis.indexOf(st.answers[id]); save = (n) => set({ answers: { ...st.answers, [id]: vis[n] } }); }
   // Одна похвала ближе к концу анкеты (19-й шаг из 25). 56 = 8 ведущих типов × 7 вторых, это число сочетаний, а не доля детей
   let praise = '';
   if (i === (FUNNEL ? 21 : 18)) { praise = XT.praise(all.length - i); track('quiz_praise'); }
@@ -375,7 +377,7 @@ function abPlan() {
   // 30.11 решение Юрия: обе цены на одном экране, разовая отмечена; ?ab=once|sub на бете задаёт выбор
   const q = params.get('ab');
   if (BETA && (q === 'once' || q === 'sub') && !st.planQ) set({ planPick: q, planQ: 1 });
-  return st.planPick === 'sub' || !(ONCE || BETA) ? 'sub' : 'once';
+  return st.planPick === 'once' && (ONCE || BETA) ? 'once' : 'sub'; // 30.11 Юрий: подписка первой и выбрана по умолчанию
 }
 function wheelHtml() {
   let acc = 0; const stops = []; const labels = [];
@@ -427,7 +429,7 @@ function resultBeta(note = '') {
     <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
     <div class="price-card no-disc pick-${once ? 'once' : 'sub'}" data-el="pc">
-      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['once', 'sub'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${esc(money(first))}</b></label>`).join('')}</div>
+      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['sub', 'once'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${esc(money(first))}</b></label>`).join('')}</div>
       <p class="fine consent-line for-once">${esc(BT.onceFine(money(first)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <p class="fine consent-line for-sub">${esc(P.fine(money(first), money(PRICE.regular), SUB.periodDays))} ${esc(P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <button class="btn for-once" data-act="pay" data-plan="once">${esc(BT.onceCta(money(first)))}</button>
