@@ -186,7 +186,7 @@ Deno.serve(async (req) => {
           try {
             if (subId) await db.from("sport_test_orders").update({ provider_sub: subId }).eq("order_ref", orderRef);
             const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sport-test-sub`, { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
-              body: JSON.stringify({ action: "activate", email: buyer, orderRef, currency: cur || "USD", first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0, lang: str(cd.st_lang, 2), returnTo: str(cd.st_site, 300), quiz: { product: "mind" } }) });
+              body: JSON.stringify({ action: "activate", email: buyer, orderRef, currency: cur || "USD", first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0, lang: str(cd.st_lang, 2), returnTo: str(cd.st_site, 300), quiz: { product: "mind", ...(cd.st_remind === "0" ? { remind: false } : {}) } }) });
             if (!r.ok) console.error("auto-activate", r.status, (await r.text()).slice(0, 200));
           } catch (e) { console.error("auto-activate", String(e)); } finally { clearTimeout(t); }
         }

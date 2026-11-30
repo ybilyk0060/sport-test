@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("status", "active").lte("paid_until", soon).gt("paid_until", new Date().toISOString()).limit(200);
       let sent = 0;
       for (const s of subs || []) {
-        if (s.reminded_for === s.paid_until || !s.site || isOnceSub(s) || !(Number(s.regular_amount) > 0)) continue; // 30.11 (Юрий): тесту мышления напоминание о продлении тоже шлём; разовую покупку пропускаем
+        if (s.reminded_for === s.paid_until || !s.site || isOnceSub(s) || !(Number(s.regular_amount) > 0) || s.quiz?.remind === false) continue; // remind=false: покупатель снял галочку «напомнить» // 30.11 (Юрий): тесту мышления напоминание о продлении тоже шлём; разовую покупку пропускаем
         const token = await issueToken(s.id);
         const link = `${s.site}?sub=${token}`;
         const price = money(Number(s.regular_amount), String(s.currency), String(s.lang));

@@ -436,7 +436,7 @@ function resultBeta(note = '') {
       <p class="renew">${esc(once ? BT.onceNote : P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}</p>
       <p class="fine consent-line">${esc(once ? BT.onceFine(money(first)) : P.fine(money(first), money(PRICE.regular), SUB.periodDays))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <button class="btn" data-act="pay">${esc(once ? BT.onceCta(money(first)) : P.cta(money(first)))}</button>
-      ${once ? '' : `<p class="remind small">🔔 ${esc(BT.remindLine)}</p>`}
+      ${once ? '' : `<label class="remind small"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 ${esc(BT.remindLine)}</span></label>`}
       <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
       <p class="trust small center">🔒 ${esc(once ? P.trust.split(' · ').slice(1).join(' · ') : P.trust)}</p></div>
     <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${(once ? BT.faq.slice(1) : BT.faq).map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
@@ -464,7 +464,8 @@ function resultBeta(note = '') {
         set({ orderId, orderAt: Date.now(), payAmount: amount, payPlan: once ? 'once' : 'sub', waiver: needWithdrawal() }); // сумма фиксируется в момент нажатия
         track('pay_click', { provider: payment.name, amount, discount: amount < (once ? PRICE.first : PRICE.regular), plan: once ? 'once' : 'sub', currency: CUR });
         const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-        Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, discount: !once && amount < PRICE.regular, description: T.title, returnUrl: ret.toString(), product: 'mind', regular: once ? 0 : PRICE.regular, discountId, plan: once ? 'once' : 'sub' }))
+        const rm = app.querySelector('[data-el=remind]'); if (rm) set({ remind: rm.checked }); // галочка «напомнить за 3 дня до продления»
+        Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, remind: once ? undefined : st.remind !== false, discount: !once && amount < PRICE.regular, description: T.title, returnUrl: ret.toString(), product: 'mind', regular: once ? 0 : PRICE.regular, discountId, plan: once ? 'once' : 'sub' }))
           .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
         return;
       }
@@ -474,6 +475,8 @@ function resultBeta(note = '') {
     },
     again: () => retake(),
   });
+  const rmEl = app.querySelector('[data-el=remind]');
+  if (rmEl) rmEl.addEventListener('change', () => { set({ remind: rmEl.checked }); track('remind_toggle', { on: rmEl.checked }); });
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
   if (pc && !st.priceSeen && 'IntersectionObserver' in window) {
@@ -523,7 +526,7 @@ function activateServer() {
   if (!subapi.subOn() || !st.orderId) return Promise.resolve(false); // email не обязателен: сервер берёт его из оплаты Paddle
   const r0 = st.result;
   return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: st.payAmount ?? PRICE.first, regular: PRICE.regular, test: !!payment.isTest, lang: LANG,
-    quiz: { product: 'mind', intro: st.intro, answers: st.answers, sliders: st.sliders, goal: st.goal, ...(st.waiver ? { waiver: true } : {}) },
+    quiz: { product: 'mind', ...(st.remind === false ? { remind: false } : {}), intro: st.intro, answers: st.answers, sliders: st.sliders, goal: st.goal, ...(st.waiver ? { waiver: true } : {}) },
     results: r0 ? { product: 'mind', primary: r0.primary, secondary: r0.secondary, percent: r0.percent } : { product: 'mind' } })
     .then((r) => { set({ subToken: r.token, ...(r.email ? { email: r.email } : {}), sub: { ...subapi.fromServer(r.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
     .catch((e) => { if (e && e.status === 402 && st.sub && !st.sub.test) set({ sub: null, subToken: null }); track('sub_server', { ok: false }); return false; }); // 402: заказ не оплачен или деньги возвращены — доступ закрываем
