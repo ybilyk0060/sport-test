@@ -137,9 +137,16 @@ html:has(body.t-mind) { background: #f5f2ff; }
 .sticky-pay .btn { width: auto; margin: 0; padding: 12px 22px; }
 body.has-consent .sticky-pay { display: none; }
 /* Отчёт: 8 областей с уровнем и подсказкой */
-.areas { display: grid; gap: 14px; }
-.area { display: grid; gap: 4px; }
-.area .mbar { grid-template-columns: minmax(120px, 42%) 1fr; }
+.areas { display: grid; gap: 12px; }
+.area { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: #fff; border: 1px solid #e6e1f7; }
+.area p { margin: 0; line-height: 1.45; }
+.area-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 1.05rem; }
+.lv-chip { flex: none; font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #efeafe; color: #5b3fd6; }
+.area.lv0 .lv-chip { background: #5b3fd6; color: #fff; }
+.area.lv2 .lv-chip, .area.lv3 .lv-chip { background: #f1f0f5; color: #6b6880; }
+.area-bar { display: block; height: 8px; border-radius: 99px; background: #ebe7f8; overflow: hidden; }
+.area-bar b { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6c4ce6, #9b85f5); }
+.wake { padding: 10px 12px; border-radius: 12px; background: #fff7e8; color: #5a4a2a; }
 .goal-box { background: var(--accent-soft); box-shadow: none; }
 
 /* Первый экран в один экран телефона */
