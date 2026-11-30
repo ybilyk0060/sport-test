@@ -17,6 +17,18 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const SECRET = Deno.env.get("PADDLE_WEBHOOK_SECRET") || "";
 const ENV = Deno.env.get("PADDLE_ENV") || "sandbox";
 const PERIOD_DAYS = 30;
+// Разовая покупка теста мышления (30.11, A/B): цены без подписки. План определяется по цене в оплате Paddle, а не по данным из браузера.
+const ONCE_PRICES = ["pri_01m8nxc8vyyrm42sse5n29t0cs", "pri_01m8nxdq3tynf8qg2pz9cgy006"];
+const isOncePay = (d: Record<string, any>) => !d.subscription_id && Array.isArray(d.items) && d.items.some((i: any) => ONCE_PRICES.includes(String(i?.price?.id || i?.price_id || "")));
+// Почта покупателя из Paddle (тест мышления не спрашивает email до оплаты): GET /customers/{id}, ключ PADDLE_API_KEY
+async function customerEmail(id: string): Promise<string> {
+  if (!PADDLE_KEY || !/^ctm_[a-z0-9]{10,40}$/.test(id)) return "";
+  try {
+    const r = await fetch(`${PADDLE_API}/customers/${id}`, { headers: { authorization: `Bearer ${PADDLE_KEY}` } });
+    if (!r.ok) { console.error("customer", r.status); return ""; }
+    const j = await r.json(); return String(j?.data?.email || "").trim().toLowerCase().slice(0, 200);
+  } catch (e) { console.error("customer", String(e)); return ""; }
+}
 
 function verify(sigHeader: string | null, raw: string): boolean {
   if (!SECRET || !sigHeader) return false;
@@ -152,7 +164,8 @@ Deno.serve(async (req) => {
       const cur = String(d.currency_code || "");
       if (/^st-[A-Za-z0-9_-]{4,76}$/.test(orderRef)) {
         const { data: o } = await db.from("sport_test_orders").select("order_ref, status").eq("order_ref", orderRef).maybeSingle();
-        const row = { status: "paid", paid_at: new Date().toISOString(), amount: total ?? 0, currency: cur, mode: ENV, provider: "paddle", provider_txn: d.id, provider_sub: subId, provider_payload: { id: d.id, status: d.status, origin: d.origin } };
+        const once = isOncePay(d);
+        const row = { status: "paid", paid_at: new Date().toISOString(), amount: total ?? 0, currency: cur, mode: ENV, provider: "paddle", provider_txn: d.id, provider_sub: subId, provider_payload: { id: d.id, status: d.status, origin: d.origin, ...(once ? { once: true } : {}), ...(d.customer_id ? { customer: String(d.customer_id) } : {}) } };
         if (o) await db.from("sport_test_orders").update(row).eq("order_ref", orderRef).neq("status", "paid").neq("status", "refunded"); // повтор вебхука не открывает доступ после возврата
         else await db.from("sport_test_orders").insert({ order_ref: orderRef, sid: orderRef.split("-")[1] || "", ...row });
         // Покупка в Meta (Conversions API): только на transaction.completed первой оплаты, один раз на заказ
@@ -160,18 +173,20 @@ Deno.serve(async (req) => {
           const { data: done } = await db.from("sport_test_orders").select("provider_payload").eq("order_ref", orderRef).maybeSingle();
           if (!done?.provider_payload?.capi) {
             const capi = await sendCapi(d, orderRef, total ?? 0, cur);
-            await db.from("sport_test_orders").update({ provider_payload: { id: d.id, status: d.status, origin: d.origin, capi, src: { utm_source: str(d.custom_data?.utm_source, 100), utm_campaign: str(d.custom_data?.utm_campaign, 200), utm_content: str(d.custom_data?.utm_content, 200), utm_term: str(d.custom_data?.utm_term, 200), country: str(d.custom_data?.country, 2), consent: str(d.custom_data?.consent, 12), keys: Object.keys(d.custom_data || {}).join(","), fbc: !!d.custom_data?.fbc, em: !!d.custom_data?.em } } }).eq("order_ref", orderRef);
+            await db.from("sport_test_orders").update({ provider_payload: { id: d.id, status: d.status, origin: d.origin, ...(once ? { once: true } : {}), ...(d.customer_id ? { customer: String(d.customer_id) } : {}), capi, src: { utm_source: str(d.custom_data?.utm_source, 100), utm_campaign: str(d.custom_data?.utm_campaign, 200), utm_content: str(d.custom_data?.utm_content, 200), utm_term: str(d.custom_data?.utm_term, 200), country: str(d.custom_data?.country, 2), consent: str(d.custom_data?.consent, 12), keys: Object.keys(d.custom_data || {}).join(","), fbc: !!d.custom_data?.fbc, em: !!d.custom_data?.em } } }).eq("order_ref", orderRef);
           }
         }
         // Покупатель мог закрыть вкладку до возврата на сайт: подписку и письмо с условиями создаём сами (пока только тест мышления).
         // Повтор безопасен: вторая активация того же заказа возвращает уже созданную строку и письмо не шлёт.
         const cd = d.custom_data || {};
-        if (type === "transaction.completed" && d.origin !== "subscription_recurring" && cd.st_product === "mind" && str(cd.st_email, 200)) {
+        // 30.11: email из браузера может не прийти (поле убрано с экрана цены) — берём почту покупателя из Paddle
+        const buyer = cd.st_product === "mind" ? (str(cd.st_email, 200) || await customerEmail(String(d.customer_id || ""))) : "";
+        if (type === "transaction.completed" && d.origin !== "subscription_recurring" && cd.st_product === "mind" && buyer) {
           const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
           try {
             if (subId) await db.from("sport_test_orders").update({ provider_sub: subId }).eq("order_ref", orderRef);
             const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sport-test-sub`, { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
-              body: JSON.stringify({ action: "activate", email: str(cd.st_email, 200), orderRef, currency: cur || "USD", first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0, lang: str(cd.st_lang, 2), returnTo: str(cd.st_site, 300), quiz: { product: "mind" } }) });
+              body: JSON.stringify({ action: "activate", email: buyer, orderRef, currency: cur || "USD", first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0, lang: str(cd.st_lang, 2), returnTo: str(cd.st_site, 300), quiz: { product: "mind" } }) });
             if (!r.ok) console.error("auto-activate", r.status, (await r.text()).slice(0, 200));
           } catch (e) { console.error("auto-activate", String(e)); } finally { clearTimeout(t); }
         }

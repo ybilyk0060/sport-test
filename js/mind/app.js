@@ -361,6 +361,19 @@ function ready() {
 // Сектор выбирается случайным углом, шанс каждой цены равен её доле: по 25% на 14.99, 13.99, 13.49 и 12.99. Ниже 12.99 не бывает.
 const WHEEL = [[12.5, 2, '#e0457b'], [12.5, 0, '#6a4df5'], [12.5, 1.5, '#f08a24'], [12.5, 1, '#19a37a'], [12.5, 2, '#e0457b'], [12.5, 0, '#8f6bff'], [12.5, 1.5, '#f0a024'], [12.5, 1, '#2bb58c']];
 const wheelPrice = (off) => Math.round((PRICE.first - off) * 100) / 100;
+// 30.11 (Юрий): таймер запускается только вращением колеса. Выпавшая цена держится 15 минут и потом пропадает навсегда
+// (время хранится на устройстве, обновление страницы его не перезапускает). После этого действует обычная цена первого платежа.
+const WHEEL_MIN = 15;
+const wheelLive = () => !!(st.wheel && st.wheel.until && Date.now() < st.wheel.until);
+// A/B 30.11: половина посетителей видит разовую покупку вместо подписки. Вариант закрепляется за устройством.
+// В тестовой копии (/beta/) вариант выбирается адресом ?ab=once или ?ab=sub.
+const ONCE = (CONFIG.paddleCheckout && CONFIG.paddleCheckout.prices[CUR] && CONFIG.paddleCheckout.prices[CUR].once) || null;
+function abPlan() {
+  const q = params.get('ab');
+  if (BETA && (q === 'once' || q === 'sub') && st.ab !== q) set({ ab: q });
+  if (!st.ab) { let r = Math.random(); try { const u = new Uint32Array(1); crypto.getRandomValues(u); r = u[0] / 4294967296; } catch { /* Math.random */ } set({ ab: (ONCE || BETA) && r < 0.5 ? 'once' : 'sub' }); }
+  return st.ab === 'once' && (ONCE || BETA) ? 'once' : 'sub';
+}
 function wheelHtml() {
   let acc = 0; const stops = []; const labels = [];
   for (const [share, off, color] of WHEEL) {
@@ -369,9 +382,10 @@ function wheelHtml() {
     acc += share;
   }
   const done = st.wheel;
-  return `<div class="wheel-box" data-el="wheelbox"><h2>${esc(BT.wheelTitle)}</h2><p class="muted small">${esc(BT.wheelSub)}</p>
+  const once = abPlan() === 'once';
+  return `<div class="wheel-box" data-el="wheelbox"><h2>${esc(once ? BT.wheelTitleOnce : BT.wheelTitle)}</h2><p class="muted small">${esc(once ? BT.wheelSubOnce : BT.wheelSub)}</p>
     <div class="wheel-wrap"><i class="wheel-pin" aria-hidden="true"></i><div class="wheel${done ? '' : ' tap'}" data-el="wheel"${done ? '' : ' data-act="spin" role="button" tabindex="0"'} style="background:conic-gradient(${stops.join(',')});${done ? `transform:rotate(${-done.a}deg);transition:none` : ''}">${labels.join('')}</div></div>
-    ${done ? `<p class="wheel-won"><b>${esc(BT.wheelWon(money(done.price)))}</b><br><span class="small muted">${esc(BT.wheelKeep)}</span></p>` : `<button class="btn" data-act="spin">${esc(BT.wheelBtn)}</button><p class="small muted center">${esc(BT.wheelOdds)}</p>`}</div>`;
+    ${done ? (wheelLive() ? `<p class="wheel-won"><b>${esc((once ? BT.wheelWonOnce : BT.wheelWon)(money(done.price)))}</b><br><span class="small muted">${esc(BT.wheelKeep)}</span></p><div class="timer wheel-timer" data-el="wheel-timer">${esc(BT.wheelLeft(mmss(done.until - Date.now())))}</div>` : `<p class="wheel-won small muted">${esc(BT.wheelExpired(money(PRICE.first)))}</p>`) : `<button class="btn" data-act="spin">${esc(BT.wheelBtn)}</button><p class="small muted center">${esc(BT.wheelOdds)}</p>`}</div>`;
 }
 let spinning = false;
 function spin() {
@@ -384,19 +398,18 @@ function spin() {
   for (const [share, o] of WHEEL) { acc += share * 3.6; if (a < acc) { off = o; break; } }
   const el = app.querySelector('[data-el=wheel]');
   if (el) el.style.transform = `rotate(${360 * 5 - a}deg)`;
-  setTimeout(() => { set({ wheel: { a: Math.round(a * 10) / 10, price: wheelPrice(off) } }); track('wheel_spin', { amount: wheelPrice(off), currency: CUR }); if (st.step === 'result') { resultBeta(); const pc = app.querySelector('[data-el=wheelbox]'); if (pc) pc.scrollIntoView({ block: 'start' }); } }, 4300);
+  setTimeout(() => { set({ wheel: { a: Math.round(a * 10) / 10, price: wheelPrice(off), until: Date.now() + WHEEL_MIN * 60000 } }); track('wheel_spin', { amount: wheelPrice(off), currency: CUR, plan: abPlan() }); if (st.step === 'result') { resultBeta(); const pc = app.querySelector('[data-el=wheelbox]'); if (pc) pc.scrollIntoView({ block: 'start' }); } }, 4300);
 }
 // Смена варианта перерисовывает экран, но оставляет человека у блока цены
 function pickVariant(v) { if ((st.variant || 'sub') === v) return; set({ variant: v }); resultBeta(); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ block: 'start' }); }
 function resultBeta(note = '') {
   const r = st.result;
   set({ step: 'result' });
-  offerDeadline(true);
-  const P = T.pay, on = discountOn(), d = offerDeadline();
-  const once = false; // вариант «разово» убран
-  const won = WHEEL_ON && on && st.wheel ? st.wheel.price : null;
-  const first = won || firstPrice();
-  const struck = once ? (won && won < PRICE.first ? PRICE.first : null) : (on ? PRICE.regular : null);
+  const P = T.pay, on = WHEEL_ON, live = wheelLive(), d = live ? st.wheel.until : 0;
+  const once = abPlan() === 'once';
+  const won = WHEEL_ON && live ? st.wheel.price : null;
+  const first = won || PRICE.first;
+  const struck = once ? (won && won < PRICE.first ? PRICE.first : null) : PRICE.regular;
   const off = struck ? Math.round((1 - first / struck) * 100) : 0;
   const renewAt = Date.now() + SUB.periodDays * DAY;
   const xr = D.report[r.primary], ageR = st.intro.age || '6-8';
@@ -417,62 +430,61 @@ function resultBeta(note = '') {
     <div class="now-later"><div><b>${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
     <div class="inside"><b class="pv-title">${esc(BT.insideTitle)}</b><ul class="points locked-list">${BT.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
-    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(P.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(P.timer(mmss(d - Date.now())))}</div>` : `<div class="timer over">${esc(P.timerOver)}</div>`}
-      <div class="pc-row"><div><b>${esc(P.firstLabel(SUB.periodDays))}</b></div>
+    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(P.discount(off))}</span>` : ''}${live ? `<div class="timer" data-el="offer-timer">${esc(BT.wheelLeft(mmss(d - Date.now())))}</div>` : ''}
+      <div class="pc-row"><div><b>${esc(once ? BT.onceLabel : P.firstLabel(SUB.periodDays))}</b></div>
       <div class="pc-price">${struck ? `<s>${esc(money(struck))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
       <p class="renew">${esc(once ? BT.onceNote : P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}</p>
-      <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
       <p class="fine consent-line">${esc(once ? BT.onceFine(money(first)) : P.fine(money(first), money(PRICE.regular), SUB.periodDays))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <button class="btn" data-act="pay">${esc(once ? BT.onceCta(money(first)) : P.cta(money(first)))}</button>
+      ${once ? '' : `<p class="remind small">🔔 ${esc(BT.remindLine)}</p>`}
       <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
-      <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
-    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+      <p class="trust small center">🔒 ${esc(once ? P.trust.split(' · ').slice(1).join(' · ') : P.trust)}</p></div>
+    <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${(once ? BT.faq.slice(1) : BT.faq).map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
     <p class="fine">${esc(D.disclaimer)}</p>
     ${legalLinks()}</div>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
     <button class="link center" data-act="again">${esc(T.result.again)}</button>
-    <div class="sticky-pay" data-el="sticky"><span><b>${esc(XT.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(XT.stickyBtn)}</button></div>`, {
+    <div class="sticky-pay" data-el="sticky"><span><b>${esc(XT.stickyLabel)} · ${esc(money(first))}</b>${live ? `<small data-el="sticky-timer">${esc(mmss(d - Date.now()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(XT.stickyBtn)}</button></div>`, {
     restore: () => restore(),
     tocard: () => { track('cta2_click'); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     rate: (b) => { set({ rate: Number(b.dataset.n) }); track('rate', { n: Number(b.dataset.n) }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
     spin: (b) => spin(b),
-    toprice: () => { track('sticky_click'); const c = app.querySelector(st.wheel || !on || !WHEEL_ON ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    toprice: () => { track('sticky_click'); const c = app.querySelector(st.wheel || !WHEEL_ON ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     pay: (btn) => {
-      const emailEl = app.querySelector('[data-el=email]');
-      const email = emailEl.value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
+      // 30.11: поля email на экране цены нет, почту спрашивает окно Paddle (её же берёт сервер для письма и доступа)
+      const email = '';
       if (!BETA) {
         if (btn.disabled) return;
         btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
         const orderId = newOrderId(visitor.sid);
-        let amount = firstPrice(), discountId;
-        if (WHEEL_IDS && discountOn() && st.wheel && st.wheel.price < amount && WHEEL_IDS[st.wheel.price.toFixed(2)]) { amount = st.wheel.price; discountId = WHEEL_IDS[amount.toFixed(2)]; } // цена с колеса списывается только через свою скидку Paddle
-        set({ email, orderId, orderAt: Date.now(), payAmount: amount, waiver: needWithdrawal() }); // сумма фиксируется в момент нажатия
-        track('pay_click', { provider: payment.name, amount, discount: amount < PRICE.regular, plan: 'sub', currency: CUR });
+        let amount = PRICE.first, discountId;
+        const ids = once ? ONCE && ONCE.wheel : WHEEL_IDS;
+        if (ids && wheelLive() && st.wheel.price < amount && ids[st.wheel.price.toFixed(2)]) { amount = st.wheel.price; discountId = ids[amount.toFixed(2)]; } // цена с колеса списывается только через свою скидку Paddle
+        set({ orderId, orderAt: Date.now(), payAmount: amount, payPlan: once ? 'once' : 'sub', waiver: needWithdrawal() }); // сумма фиксируется в момент нажатия
+        track('pay_click', { provider: payment.name, amount, discount: amount < (once ? PRICE.first : PRICE.regular), plan: once ? 'once' : 'sub', currency: CUR });
         const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-        Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, discount: amount < PRICE.regular, description: T.title, returnUrl: ret.toString(), product: 'mind', regular: PRICE.regular, discountId }))
+        Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, discount: !once && amount < PRICE.regular, description: T.title, returnUrl: ret.toString(), product: 'mind', regular: once ? 0 : PRICE.regular, discountId, plan: once ? 'once' : 'sub' }))
           .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
         return;
       }
       const now = Date.now();
-      set({ email, sub: { status: 'active', startedAt: now, paidUntil: now + 30 * DAY, test: true } }); // тестовая версия: без списания, сразу показываем платный отчёт
+      set({ sub: { status: 'active', startedAt: now, paidUntil: now + (once ? 365 : 30) * DAY, test: true, ...(once ? { plan: 'once' } : {}) } }); // тестовая версия: без списания, сразу показываем платный отчёт
       report(); toast(BT.testPaid);
     },
     again: () => retake(),
   });
-  const emailEl = app.querySelector('[data-el=email]');
-  if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
   if (pc && !st.priceSeen && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } } }, { threshold: 0.3 });
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, plan: once ? 'once' : 'sub' }); } } }, { threshold: 0.3 });
     io.observe(pc);
   }
-  if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR }); set({ shown: true }); }
-  if (on) timer = setInterval(() => {
+  if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR, plan: once ? 'once' : 'sub' }); set({ shown: true }); }
+  if (live) timer = setInterval(() => {
     const left = d - Date.now();
-    const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = P.timer(mmss(left));
+    const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = BT.wheelLeft(mmss(left));
+    const el3 = app.querySelector('[data-el=wheel-timer]'); if (el3) el3.textContent = BT.wheelLeft(mmss(left));
     const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
     if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') resultBeta(); }
   }, 1000);
@@ -508,18 +520,18 @@ function restore() {
 // Подписка на сервере: письмо с условиями, ссылка доступа, отмена у Paddle. Если запрос не прошёл, повторяется при следующем открытии.
 // Имя ребёнка на сервер не уходит: только ответы анкеты и итог.
 function activateServer() {
-  if (!subapi.subOn() || !st.email || !st.orderId) return Promise.resolve(false);
+  if (!subapi.subOn() || !st.orderId) return Promise.resolve(false); // email не обязателен: сервер берёт его из оплаты Paddle
   const r0 = st.result;
-  return subapi.activate({ orderRef: st.orderId, email: st.email, currency: CUR, first: st.payAmount ?? PRICE.first, regular: PRICE.regular, test: !!payment.isTest, lang: LANG,
+  return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: st.payAmount ?? PRICE.first, regular: PRICE.regular, test: !!payment.isTest, lang: LANG,
     quiz: { product: 'mind', intro: st.intro, answers: st.answers, sliders: st.sliders, goal: st.goal, ...(st.waiver ? { waiver: true } : {}) },
     results: r0 ? { product: 'mind', primary: r0.primary, secondary: r0.secondary, percent: r0.percent } : { product: 'mind' } })
-    .then((r) => { set({ subToken: r.token, sub: { ...subapi.fromServer(r.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
+    .then((r) => { set({ subToken: r.token, ...(r.email ? { email: r.email } : {}), sub: { ...subapi.fromServer(r.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
     .catch((e) => { if (e && e.status === 402 && st.sub && !st.sub.test) set({ sub: null, subToken: null }); track('sub_server', { ok: false }); return false; }); // 402: заказ не оплачен или деньги возвращены — доступ закрываем
 }
 function startSub(orderId) {
-  const now = Date.now(), first = st.payAmount ?? firstPrice(), test = !!payment.isTest;
-  set({ orderId, pending: null, subToken: null, sub: { status: 'active', startedAt: now, paidUntil: now + SUB.periodDays * DAY, orderId, test }, shown: false });
-  track('paid', { provider: payment.name, amount: first, currency: CUR, plan: 'sub', test, order: orderId });
+  const now = Date.now(), first = st.payAmount ?? firstPrice(), test = !!payment.isTest, once = st.payPlan === 'once';
+  set({ orderId, pending: null, subToken: null, sub: { status: 'active', startedAt: now, paidUntil: now + (once ? 365 : SUB.periodDays) * DAY, orderId, test, ...(once ? { plan: 'once' } : {}) }, shown: false });
+  track('paid', { provider: payment.name, amount: first, currency: CUR, plan: once ? 'once' : 'sub', test, order: orderId });
   activateServer();
 }
 // Возврат с оплаты в браузер, где нет этого заказа (другой браузер, очищенное хранилище): доступ выдаёт сервер по email оплаты
@@ -540,8 +552,10 @@ function claim(orderId) {
   });
 }
 const fill = (s) => s.replace('{name}', childName());
+const isOnce = () => !!(st.sub && st.sub.plan === 'once');
 function subLine() {
   const s = st.sub;
+  if (isOnce()) return BT.onceAccess(fmtDate(s.paidUntil));
   return s.status === 'active' ? T.sub.nextCharge(fmtDate(s.paidUntil), money(PRICE.regular)) : T.sub.cancelledUntil(fmtDate(s.paidUntil));
 }
 function report() {
@@ -576,7 +590,7 @@ function report() {
     ${CONFIG.appAccess === 'soon' ? `<p class="box small">${esc(R.appsSoon)}</p>` : ''}
     <p class="fine">${esc(D.disclaimer)}</p>
     <p class="small">${esc(subLine())}</p>
-    <button class="btn line" data-act="manage">${esc(T.sub.manage)}</button>
+    ${isOnce() ? '' : `<button class="btn line" data-act="manage">${esc(T.sub.manage)}</button>`}
     <button class="link center" data-act="share">${esc(T.result.share)}</button>
     <button class="link center" data-act="again">${esc(T.result.again)}</button>
     ${legalLinks()}`, {

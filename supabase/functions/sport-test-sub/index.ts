@@ -48,7 +48,8 @@ function safeSite(to: string): string | null {
 }
 
 // Публичный вид подписки: без email и служебных полей
-const view = (s: Record<string, unknown>) => ({
+const isOnceSub = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.plan === "once");
+const view = (s: Record<string, unknown>) => ({ ...(isOnceSub(s as any) ? { plan: "once" } : {}),
   status: s.status, mode: s.mode, currency: s.currency, first: Number(s.first_amount), regular: Number(s.regular_amount),
   periodDays: s.period_days, startedAt: Date.parse(String(s.started_at)), paidUntil: Date.parse(String(s.paid_until)),
   cancelledAt: s.cancelled_at ? Date.parse(String(s.cancelled_at)) : null, quiz: s.quiz, results: s.results, workouts: s.workouts,
@@ -132,13 +133,14 @@ function appsLine(lang: string) {
 // Цепочка после оплаты: день 3, день 7, затем раз в 30 дней приглашение на повторный тест
 // Тест «Как думает ваш ребёнок» (страница /mind): подписка та же, письма свои (en, de, fr). Признак — quiz.product === "mind".
 const isMind = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.product === "mind");
-function mindMail(kind: "terms" | "d3" | "d7" | "retest", lang: string, s: Record<string, unknown>, link: string) {
+function mindMail(kind: "terms" | "once" | "d3" | "d7" | "retest", lang: string, s: Record<string, unknown>, link: string) {
   const L = lang === "de" || lang === "fr" ? lang : "en";
   const first = money(Number(s.first_amount), String(s.currency), L), regular = money(Number(s.regular_amount), String(s.currency), L);
   const until = fmtDate(s.paid_until, L);
   const M = {
     en: {
       terms: { subject: "You’re subscribed: “What kind of thinker is your child?”", text: `Thank you! Your subscription is active.\n\nFirst payment: ${first} for ${PERIOD_DAYS} days.\nThen ${regular} every ${PERIOD_DAYS} days, starting ${until}, until you cancel.\n\nOpen the full report, today’s activity and your subscription settings (cancel in two taps) on any device:\n${link}${appsLine("en")}` },
+      once: { subject: "Your report is open: “What kind of thinker is your child?”", text: `Thank you! Your payment of ${first} is confirmed. This is a one-time purchase: no subscription, nothing renews.\n\nOpen the full report, the 4-week plan and today’s activity on any device (access until ${until}):\n${link}${appsLine("en")}` },
       d3: { subject: "Today’s 10 minutes together", text: `Three days in. Each day there is one short activity picked for your child’s thinking style: 5 to 10 minutes together, no screen, with things you already have at home.\n\nOpen today’s activity:\n${link}` },
       d7: { subject: "One week in: what did you notice?", text: `A week of short activities is enough to see what pulls your child in and what doesn’t. The report has phrases that build confidence: try one today.\n\nOpen the report and today’s activity:\n${link}${appsLine("en")}` },
       retest: { subject: "A month has passed: take the test again", text: `Children change fast. Open the report, tap “Take the test again” at the bottom (3 minutes) and get a fresh report for your child today.\n\nOpen:\n${link}` },
@@ -146,6 +148,7 @@ function mindMail(kind: "terms" | "d3" | "d7" | "retest", lang: string, s: Recor
     },
     de: {
       terms: { subject: "Abo abgeschlossen: „Welcher Denktyp ist Ihr Kind?“", text: `Danke! Ihr Abo ist aktiv.\n\nErste Zahlung: ${first} für ${PERIOD_DAYS} Tage.\nDanach ${regular} alle ${PERIOD_DAYS} Tage, erstmals am ${until}, bis Sie kündigen.\n\nBericht, Spielidee des Tages und „Mein Abo“ (Kündigung mit zwei Klicks) auf jedem Gerät öffnen:\n${link}${appsLine("de")}` },
+      once: { subject: "Ihr Bericht ist freigeschaltet: „Welcher Denktyp ist Ihr Kind?“", text: `Danke! Ihre Zahlung von ${first} ist bestätigt. Das ist ein Einmalkauf: kein Abo, keine Verlängerung.\n\nBericht, 4-Wochen-Plan und Spielidee des Tages auf jedem Gerät öffnen (Zugang bis ${until}):\n${link}${appsLine("de")}` },
       d3: { subject: "Ihre 10 Minuten für heute", text: `Drei Tage sind vorbei. Jeden Tag gibt es eine kurze Spielidee passend zum Denkstil Ihres Kindes: 5 bis 10 Minuten gemeinsam, ohne Bildschirm, mit Dingen, die Sie zu Hause haben.\n\nIdee für heute öffnen:\n${link}` },
       d7: { subject: "Eine Woche ist geschafft: Was ist Ihnen aufgefallen?", text: `Eine Woche mit kurzen Spielideen reicht, um zu sehen, was Ihr Kind fesselt und was nicht. Im Bericht stehen Sätze, die Selbstvertrauen stärken: Probieren Sie heute einen aus.\n\nBericht und Idee für heute öffnen:\n${link}${appsLine("de")}` },
       retest: { subject: "Ein Monat ist vorbei: Machen Sie den Test noch einmal", text: `Kinder verändern sich schnell. Öffnen Sie den Bericht, tippen Sie unten auf „Test noch einmal machen“ (3 Minuten) und erhalten Sie einen aktuellen Bericht.\n\nÖffnen:\n${link}` },
@@ -153,6 +156,7 @@ function mindMail(kind: "terms" | "d3" | "d7" | "retest", lang: string, s: Recor
     },
     fr: {
       terms: { subject: "Abonnement confirmé : « Quel est le style de pensée de votre enfant ? »", text: `Merci ! Votre abonnement est actif.\n\nPremier paiement : ${first} pour ${PERIOD_DAYS} jours.\nEnsuite ${regular} tous les ${PERIOD_DAYS} jours, à partir du ${until}, jusqu’à la résiliation.\n\nOuvrez le rapport complet, l’activité du jour et la gestion de l’abonnement (résiliation en deux clics) sur n’importe quel appareil :\n${link}${appsLine("fr")}` },
+      once: { subject: "Votre rapport est ouvert : « Quel est le style de pensée de votre enfant ? »", text: `Merci ! Votre paiement de ${first} est confirmé. C’est un achat unique : aucun abonnement, rien ne se renouvelle.\n\nOuvrez le rapport complet, le plan de 4 semaines et l’activité du jour sur n’importe quel appareil (accès jusqu’au ${until}) :\n${link}${appsLine("fr")}` },
       d3: { subject: "Les 10 minutes d’aujourd’hui", text: `Trois jours déjà. Chaque jour, une courte activité est choisie selon le style de pensée de votre enfant : 5 à 10 minutes ensemble, sans écran, avec ce que vous avez à la maison.\n\nOuvrir l’activité du jour :\n${link}` },
       d7: { subject: "Une semaine déjà : qu’avez-vous remarqué ?", text: `Une semaine de courtes activités suffit pour voir ce qui passionne votre enfant et ce qui l’ennuie. Le rapport propose des phrases qui donnent confiance : essayez-en une aujourd’hui.\n\nOuvrir le rapport et l’activité du jour :\n${link}` },
       retest: { subject: "Un mois a passé : refaites le test", text: `Les enfants changent vite. Ouvrez le rapport, touchez « Refaire le test » en bas (3 minutes) et obtenez un rapport à jour.\n\nOuvrir :\n${link}` },
@@ -164,7 +168,7 @@ function mindMail(kind: "terms" | "d3" | "d7" | "retest", lang: string, s: Recor
   // Покупателю из ЕС/UK у кнопки оплаты показана строка о немедленном доступе: письмо-подтверждение её повторяет
   // 29.11 (решение Юрия): гарантия возврата первого платежа 30 дней действует и после открытия отчёта
   const W = { en: `\n\nBy subscribing you asked for access to start immediately. Once the full report has opened, the 14-day right of withdrawal ends. Our 30-day money-back guarantee on the first payment still applies: write to ${FROM} and we will refund it.`, de: `\n\nMit dem Abschluss haben Sie ausdrücklich verlangt, dass der Zugang sofort beginnt. Sobald der vollständige Bericht geöffnet ist, erlischt Ihr 14-tägiges Widerrufsrecht. Unsere 30-Tage-Geld-zurück-Garantie für die erste Zahlung gilt weiterhin: Schreiben Sie an ${FROM}, und wir erstatten sie.`, fr: `\n\nEn vous abonnant, vous avez demandé l’accès immédiat au contenu. Dès l’ouverture du rapport complet, votre droit de rétractation de 14 jours prend fin. Notre garantie « satisfait ou remboursé » de 30 jours sur le premier paiement reste valable : écrivez à ${FROM} et nous vous le rembourserons.` };
-  const waiver = kind === "terms" && (s.quiz as any)?.waiver ? W[L] : "";
+  const waiver = (kind === "terms" || kind === "once") && (s.quiz as any)?.waiver ? W[L] : "";
   return { subject: nb(m.subject), text: `${nb(m.text + waiver)}\n\n${M[L].q}${L === "fr" ? "\u00a0" : ""}: ${FROM}` };
 }
 function nurtureMail(kind: "d3" | "d7" | "retest", lang: string, link: string) {
@@ -210,10 +214,26 @@ Deno.serve(async (req) => {
     }
 
     if (b.action === "activate") {
-      const email = String(b.email || "").trim().toLowerCase();
+      let email = String(b.email || "").trim().toLowerCase();
       const orderRef = String(b.orderRef || "");
-      if (!emailOk(email) || !/^st-[A-Za-z0-9_-]{4,76}$/.test(orderRef)) return json({ error: "bad input" }, 400);
-      const { data: order } = await db.from("sport_test_orders").select("status, amount, currency, provider, provider_sub, mode").eq("order_ref", orderRef).maybeSingle();
+      if (!/^st-[A-Za-z0-9_-]{4,76}$/.test(orderRef)) return json({ error: "bad input" }, 400);
+      const { data: order } = await db.from("sport_test_orders").select("status, amount, currency, provider, provider_sub, provider_txn, provider_payload, mode, paid_at").eq("order_ref", orderRef).maybeSingle();
+      // 30.11: тест мышления не спрашивает email до оплаты. Браузер, с которого платили, знает номер заказа и получает доступ
+      // без email в течение 48 часов после оплаты: почту берём из подписки, созданной вебхуком, или из покупателя Paddle.
+      let viaOrder = false;
+      if (!email && order && order.provider === "paddle" && order.status === "paid" && Date.now() - Date.parse(String(order.paid_at || 0)) < 48 * 3600000) {
+        const { data: ex } = await db.from("sport_test_subscriptions").select("email").eq("order_ref", orderRef).maybeSingle();
+        email = String(ex?.email || "").toLowerCase();
+        if (!email) {
+          try {
+            const cid = String(order.provider_payload?.customer || (order.provider_txn ? (await paddle(`/transactions/${order.provider_txn}`, "GET"))?.data?.customer_id : "") || "");
+            if (cid) email = String((await paddle(`/customers/${cid}`, "GET"))?.data?.email || "").trim().toLowerCase();
+          } catch (e) { console.error("activate email", String(e)); }
+        }
+        viaOrder = !!email;
+      }
+      if (!emailOk(email)) return json({ error: email ? "bad input" : "email pending" }, email ? 400 : 409);
+      const once = !!order?.provider_payload?.once; // план по цене Paddle (вебхук), не по данным браузера
       let subMode = MODE;
       if (order && order.provider === "paddle") {
         if (order.status !== "paid") return json({ error: "order not paid" }, 402);
@@ -229,9 +249,9 @@ Deno.serve(async (req) => {
         const now = Date.now();
         const { data, error } = await db.from("sport_test_subscriptions").insert({
           order_ref: orderRef, email, mode: subMode, currency: String(b.currency || "USD").slice(0, 3), provider_sub: order?.provider_sub || null,
-          first_amount: Number(b.first) || 0, regular_amount: Number(b.regular) || 0, period_days: PERIOD_DAYS,
-          started_at: new Date(now).toISOString(), paid_until: new Date(now + PERIOD_DAYS * 86400000).toISOString(),
-          quiz: clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
+          first_amount: Number(b.first) || 0, regular_amount: once ? 0 : Number(b.regular) || 0, period_days: once ? 365 : PERIOD_DAYS,
+          started_at: new Date(now).toISOString(), paid_until: new Date(now + (once ? 365 : PERIOD_DAYS) * 86400000).toISOString(),
+          quiz: once ? { ...(clip(b.quiz) || {}), plan: "once" } : clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
           site: safeSite(String(b.returnTo || "")),
         }).select("*").single();
         if (error) {
@@ -244,14 +264,14 @@ Deno.serve(async (req) => {
       }
       // Подписку создал сервер по оплате, без ответов анкеты: браузер дописывает их при первом заходе
       if (existing && !(existing.quiz && existing.quiz.answers) && !existing.results && b.quiz && b.results) {
-        const { data: upd } = await db.from("sport_test_subscriptions").update({ quiz: clip(b.quiz), results: clip(b.results) }).eq("id", existing.id).select("*").single();
+        const { data: upd } = await db.from("sport_test_subscriptions").update({ quiz: isOnceSub(existing) ? { ...(clip(b.quiz) || {}), plan: "once" } : clip(b.quiz), results: clip(b.results) }).eq("id", existing.id).select("*").single();
         if (upd) sub = upd;
       }
       const token = await issueToken(sub.id);
       const site = safeSite(String(b.returnTo || ""));
       let mailed: boolean | null = null;
-      if (site && !existing) { const m = isMind(sub) ? mindMail("terms", String(sub.lang || "en"), sub, `${site}?sub=${token}`) : termsMail(String(b.lang || "en"), sub, `${site}?sub=${token}`); mailed = await mail(email, m.subject, m.text, senderFor(sub)); }
-      return json({ token, sub: view(sub), mailed, mailError: mailed === false ? (BREVO ? lastMailError : "no BREVO_API_KEY") : undefined, from: FROM });
+      if (site && !existing) { const m = isMind(sub) ? mindMail(isOnceSub(sub) ? "once" : "terms", String(sub.lang || "en"), sub, `${site}?sub=${token}`) : termsMail(String(b.lang || "en"), sub, `${site}?sub=${token}`); mailed = await mail(email, m.subject, m.text, senderFor(sub)); }
+      return json({ token, sub: view(sub), ...(viaOrder ? { email } : {}), mailed, mailError: mailed === false ? (BREVO ? lastMailError : "no BREVO_API_KEY") : undefined, from: FROM });
     }
 
     if (b.action === "remind") {
@@ -263,7 +283,7 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("status", "active").lte("paid_until", soon).gt("paid_until", new Date().toISOString()).limit(200);
       let sent = 0;
       for (const s of subs || []) {
-        if (s.reminded_for === s.paid_until || !s.site || isMind(s)) continue; // тест мышления: напоминание о списании не шлём (решение Юрия 28.11)
+        if (s.reminded_for === s.paid_until || !s.site || isOnceSub(s) || !(Number(s.regular_amount) > 0)) continue; // 30.11 (Юрий): тесту мышления напоминание о продлении тоже шлём; разовую покупку пропускаем
         const token = await issueToken(s.id);
         const link = `${s.site}?sub=${token}`;
         const price = money(Number(s.regular_amount), String(s.currency), String(s.lang));

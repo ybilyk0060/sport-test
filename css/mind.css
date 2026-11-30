@@ -218,6 +218,8 @@ ol.plan.weeks .blur, .locked-list .blur { filter: blur(5px); user-select: none; 
 .wheel-pin { position: absolute; left: 50%; top: -12px; z-index: 2; width: 0; height: 0; margin-left: -11px; border: 11px solid transparent; border-top: 20px solid #1e1a3a; }
 .wheel-won { margin: 0; font-size: 18px; }
 .guarantee { margin: 0; line-height: 1.4; }
+.remind { margin: 0; line-height: 1.4; }
+.wheel-timer { justify-self: center; margin: 8px auto 0; display: inline-block; font-weight: 800; font-size: 15px; color: #fff; background: var(--warn); border-radius: 999px; padding: 4px 12px; font-variant-numeric: tabular-nums; }
 .faq .fold summary { font-size: 16px; padding: 12px 0; }
 .faq .fold p { margin: 0; font-size: 15px; line-height: 1.45; }
 

@@ -121,12 +121,14 @@ const paddleProvider = {
   name: 'paddle',
   get isTest() { return !CONFIG.paddleCheckout || CONFIG.paddleCheckout.env !== 'production'; },
   async mode() { return this.isTest ? 'test' : 'live'; },
-  async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular, discountId }) {
-    const C = CONFIG.paddleCheckout, pr = C && C.prices[currency];
+  async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular, discountId, plan }) {
+    const C = CONFIG.paddleCheckout, pr0 = C && C.prices[currency];
+    // plan 'once' (тест мышления, 30.11): разовая цена без подписки; её скидки колеса — свои (pr.once.wheel)
+    const pr = plan === 'once' ? pr0 && pr0.once && { price: pr0.once.price, discount: null } : pr0;
     if (!pr || !pr.price) throw new Error('no paddle price for ' + currency);
     const done = new URL(returnUrl); done.searchParams.set('pay', 'check'); done.searchParams.set('order', orderId);
     let seenLoaded = false, codeFallback = false;
-    const code = promoCode(), intro = discount && (discountId || pr.discount) ? { discountId: discountId || pr.discount } : {};
+    const code = promoCode(), dsc = discountId || (discount && pr.discount), intro = dsc ? { discountId: dsc } : {};
     const P = await loadPaddle((e) => {
       const n = e && e.name;
       // Код из ссылки не принят (исчерпан, истёк, опечатка): Paddle тогда открывает окно по полной цене. Покупателю обещана
@@ -154,7 +156,8 @@ const paddleProvider = {
       // order_ref — связь с заказом; остальное — для покупки в Meta с сервера (Conversions API), email только в виде хеша
       // st_* — чтобы сервер сам создал подписку и отправил письмо, если покупатель закрыл вкладку до возврата на сайт (email Paddle и так получает)
       customData: { order_ref: orderId, ...adContext(), ...(em ? { em } : {}), ...(country() ? { country: country() } : {}),
-        ...(product && email ? { st_product: product, st_email: email, st_lang: lang || 'en', st_site: returnUrl, st_first: amount, st_regular: regular } : {}) },
+        // email может быть пустым (тест мышления не спрашивает его до оплаты): сервер возьмёт почту покупателя из Paddle
+        ...(product ? { st_product: product, ...(email ? { st_email: email } : {}), st_lang: lang || 'en', st_site: returnUrl, st_first: amount, st_regular: regular, ...(plan ? { st_plan: plan } : {}) } : {}) },
       settings: { displayMode: 'overlay', variant: 'one-page', theme: 'light', locale: lang || 'en', allowLogout: false, successUrl: done.toString() },
     });
     P.Checkout.open(opts(code ? { discountCode: code } : intro));

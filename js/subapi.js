@@ -22,4 +22,4 @@ export const restore = (email, lang) => call({ action: 'restore', email, lang, r
 export const sendLink = (email, s, lang) => call({ action: 'sendlink', email, s, lang, returnTo: siteUrl() });
 
 // Серверная подписка → вид, который хранит страница
-export const fromServer = (s) => ({ status: s.status, startedAt: s.startedAt, paidUntil: s.paidUntil, cancelledAt: s.cancelledAt, test: s.mode !== 'live', server: true });
+export const fromServer = (s) => ({ status: s.status, startedAt: s.startedAt, paidUntil: s.paidUntil, cancelledAt: s.cancelledAt, test: s.mode !== 'live', server: true, ...(s.plan === 'once' ? { plan: 'once' } : {}) });

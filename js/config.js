@@ -56,9 +56,12 @@ export const CONFIG = {
   paddleCheckout: { env: 'production', token: 'live_96312ccb8ca442ddc89b24e30e0', prices: {
     // wheel: скидки Paddle под цены колеса теста мышления (29.11, только первый платёж; цена 14.99 идёт через discount)
     USD: { price: 'pri_01m89zb9qgxwsrc8ebmstwn8ab', discount: 'dsc_01m89zg4rz4dytqem255h82dwa',
-      wheel: { '13.99': 'dsc_01m8ksnn6zgamz40vkw0p3md85', '13.49': 'dsc_01m8ksmef4pzdgzbeefr1gzhq6', '12.99': 'dsc_01m8ksjehenx6yfr6jr2yczy47' } },
+      wheel: { '13.99': 'dsc_01m8ksnn6zgamz40vkw0p3md85', '13.49': 'dsc_01m8ksmef4pzdgzbeefr1gzhq6', '12.99': 'dsc_01m8ksjehenx6yfr6jr2yczy47' },
+      // once: разовая покупка теста мышления (30.11, A/B), продукт pro_01m8nxar1zdqzbadbbq46qqy3r, скидки колеса только для неё
+      once: { price: 'pri_01m8nxc8vyyrm42sse5n29t0cs', wheel: { '13.99': 'dsc_01m8nxh3yw9y35h0ajas79bwpk', '13.49': 'dsc_01m8nxgmbqvrc1x23r2q722yfe', '12.99': 'dsc_01m8nxfmahz79hca5bqrmw29ha' } } },
     EUR: { price: 'pri_01m89zcd0hrazzzyhcvvx8fkmf', discount: 'dsc_01m89zhfx3dfkpw276h236466h',
-      wheel: { '13.99': 'dsc_01m8kss5q46j127x4vva9824cm', '13.49': 'dsc_01m8ksrcfccjrg0banfx9qc304', '12.99': 'dsc_01m8ksqbze0aa0jqmrazcvwvkk' } },
+      wheel: { '13.99': 'dsc_01m8kss5q46j127x4vva9824cm', '13.49': 'dsc_01m8ksrcfccjrg0banfx9qc304', '12.99': 'dsc_01m8ksqbze0aa0jqmrazcvwvkk' },
+      once: { price: 'pri_01m8nxdq3tynf8qg2pz9cgy006', wheel: { '13.99': 'dsc_01m8nxjsncwv913112rbfnzw20', '13.49': 'dsc_01m8nxjh1gcq1wh5vxep4z77e4', '12.99': 'dsc_01m8nxhythbs82d8nbkcfgfq5z' } } },
   } },
   paymentProvider: 'paddle', // 'wayforpay' включать ТОЛЬКО с ключами своего мерчанта: демо test_merch_n1 списывает реальные деньги
   // Функция оплаты (Supabase). Сумма к оплате берётся на сервере (SPORT_TEST_PRICE_UAH), держите price.uah равной ей.
