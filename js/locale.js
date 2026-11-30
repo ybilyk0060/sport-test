@@ -1,6 +1,6 @@
 // Валюта, цены и даты по языку. en → USD, de → EUR, uk → UAH. Переопределение для проверки: ?cur=USD|EUR|UAH.
-import { LANG } from './i18n/index.js?v=6e45392-mx33eqsm';
-import { CONFIG } from './config.js?v=6e45392-mx33eqsm';
+import { LANG } from './i18n/index.js?v=5b7d84d-mx349hs3';
+import { CONFIG } from './config.js?v=5b7d84d-mx349hs3';
 
 const BY_LANG = { en: 'USD', de: 'EUR', uk: 'UAH' };
 let q = null;
