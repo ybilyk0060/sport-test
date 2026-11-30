@@ -4,15 +4,15 @@
 // Имя ребёнка никуда не отправляется: оно остаётся в localStorage и подставляется в текст на устройстве.
 // События аналитики идут с префиксом mind_ (воронка теста спорта не смешивается), см. analytics.js.
 
-import { CONFIG } from '../config.js?v=452c488-mx34qshs';
-import { payment, newOrderId, loadPaddle } from '../payment.js?v=452c488-mx34qshs';
-import { track as trackRaw, state as visitor } from '../store.js?v=452c488-mx34qshs';
-import { initConsent, sendLead, screenView } from '../analytics.js?v=452c488-mx34qshs';
-import * as subapi from '../subapi.js?v=452c488-mx34qshs';
-import { UI } from './texts.js?v=452c488-mx34qshs';
-import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=452c488-mx34qshs';
-import { X } from './extra.js?v=452c488-mx34qshs';
-import { B } from './beta.js?v=452c488-mx34qshs';
+import { CONFIG } from '../config.js?v=7235cad-mx34y9hw';
+import { payment, newOrderId, loadPaddle } from '../payment.js?v=7235cad-mx34y9hw';
+import { track as trackRaw, state as visitor } from '../store.js?v=7235cad-mx34y9hw';
+import { initConsent, sendLead, screenView } from '../analytics.js?v=7235cad-mx34y9hw';
+import * as subapi from '../subapi.js?v=7235cad-mx34y9hw';
+import { UI } from './texts.js?v=7235cad-mx34y9hw';
+import { score, dailyPlan, dayNumber, streak } from './scoring.js?v=7235cad-mx34y9hw';
+import { X } from './extra.js?v=7235cad-mx34y9hw';
+import { B } from './beta.js?v=7235cad-mx34y9hw';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -45,7 +45,7 @@ const LANG = pickLang();
 const T = UI[LANG];
 const XT = X[LANG];
 const BT = B[LANG];
-const loadData = () => (LANG === 'de' ? import('./data-de.js?v=452c488-mx34qshs') : LANG === 'fr' ? import('./data-fr.js?v=452c488-mx34qshs') : LANG === 'ru' ? import('./data-ru.js?v=452c488-mx34qshs') : import('./data-en.js?v=452c488-mx34qshs')).then((m) => m.default);
+const loadData = () => (LANG === 'de' ? import('./data-de.js?v=7235cad-mx34y9hw') : LANG === 'fr' ? import('./data-fr.js?v=7235cad-mx34y9hw') : LANG === 'ru' ? import('./data-ru.js?v=7235cad-mx34y9hw') : import('./data-en.js?v=7235cad-mx34y9hw')).then((m) => m.default);
 let D = null;
 
 // --- Валюта и цены: en → USD, de и fr → EUR. Проверка: ?cur=USD|EUR ---
