@@ -54,6 +54,8 @@ const CUR = Object.hasOwn(SUB.prices, params.get('cur') || '') && params.get('cu
 const PRICE = SUB.prices[CUR];
 // Колесо цены: на живом сайте включается только когда в Paddle заведены скидки под каждую цену колеса (config: prices[CUR].wheel = { '12.99': 'dsc_…' })
 const WHEEL_IDS = (CONFIG.paddleCheckout && CONFIG.paddleCheckout.prices[CUR] && CONFIG.paddleCheckout.prices[CUR].wheel) || null;
+const OFFER_MIN = 15;
+const offerLive = () => !!st.offerUntil && Date.now() < st.offerUntil;
 const WHEEL_ON = false; // 30.11 Юрий: пробуем без колеса и без таймера (было BETA || !!WHEEL_IDS)
 const LOC = { en: 'en-US', de: 'de-DE', fr: 'fr-FR', ru: 'ru-RU' }[LANG];
 const money = (n) => new Intl.NumberFormat(LOC, { style: 'currency', currency: CUR, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
@@ -410,10 +412,13 @@ function pickVariant(v) { if ((st.variant || 'sub') === v) return; set({ variant
 function resultBeta(note = '') {
   const r = st.result;
   set({ step: 'result' });
-  const P = T.pay, on = WHEEL_ON, live = WHEEL_ON && wheelLive(), d = live ? st.wheel.until : 0;
+  // 30.11 решение Юрия: честный таймер 15 минут с первого показа результата. Пока идёт, первый месяц подписки по скидочной цене;
+  // после него первый месяц по обычной цене, разовая не меняется. Время хранится, обновление страницы таймер не сбрасывает.
+  if (!st.offerUntil) set({ offerUntil: Date.now() + OFFER_MIN * 60000 });
+  const P = T.pay, on = WHEEL_ON, live = offerLive(), d = st.offerUntil;
   const once = abPlan() === 'once';
-  const won = WHEEL_ON && live ? st.wheel.price : null;
-  const first = won || PRICE.first;
+  const won = null;
+  const first = PRICE.first, subFirst = live ? PRICE.first : PRICE.regular;
   const struck = once ? (won && won < PRICE.first ? PRICE.first : null) : PRICE.regular;
   const off = struck ? Math.round((1 - first / struck) * 100) : 0;
   const renewAt = Date.now() + SUB.periodDays * DAY;
@@ -430,19 +435,23 @@ function resultBeta(note = '') {
     <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
     <div class="price-card no-disc pick-${once ? 'once' : 'sub'}" data-el="pc">
-      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['sub', 'once'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${esc(money(first))}</b></label>`).join('')}</div>
+      ${live ? `<div class="timer for-sub" data-el="offer-timer">${esc(BT.offerLeft(mmss(d - Date.now())))}</div>` : `<p class="small muted for-sub">${esc(BT.offerEnded)}</p>`}
+      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['sub', 'once'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${v === 'sub' && live ? `<s class="po-old">${esc(money(PRICE.regular))}</s>` : ''}${esc(money(v === 'sub' ? subFirst : first))}</b></label>`).join('')}</div>
       <p class="fine consent-line for-once">${esc(BT.onceFine(money(first)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
-      <p class="fine consent-line for-sub">${esc(P.fine(money(first), money(PRICE.regular), SUB.periodDays))} ${esc(P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <p class="fine consent-line for-sub">${esc(P.fine(money(subFirst), money(PRICE.regular), SUB.periodDays))} ${esc(P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
       <button class="btn for-once" data-act="pay" data-plan="once">${esc(BT.onceCta(money(first)))}</button>
-      <button class="btn for-sub" data-act="pay" data-plan="sub">${esc(P.cta(money(first)))}</button>
+      <button class="btn for-sub" data-act="pay" data-plan="sub">${esc(P.cta(money(subFirst)))}</button>
       <label class="remind small for-sub"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 ${esc(BT.remindLine)}</span></label>
       <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
       <p class="trust small center">🔒 ${esc(P.trust.split(' · ').slice(1).join(' · '))}</p></div>
     ${worries.length ? `<div class="cover"><b class="pv-title">${esc(BT.coverTitle(worries.length))}</b><ul class="points checks-list">${worries.map((k) => `<li><span><b>${esc(BT.worries[k])}.</b> ${esc(BT.cover[k])}.</span></li>`).join('')}</ul></div>` : ''}
     <ol class="plan weeks ph-no-capture"><li>${esc(plan[0])}</li>${plan.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ol>
     ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
-    <div class="now-later"><div><b>${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
-    <div class="inside"><b class="pv-title">${esc(BT.insideTitle)}</b><ul class="points locked-list">${BT.inside.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="nl ph-no-capture"><div class="nl-now"><b class="nl-h">${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div class="nl-arrow" aria-hidden="true">↓</div>
+      <div class="nl-later"><b class="nl-h">✨ ${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+    <div class="unlock"><b class="unlock-h">🔓 ${esc(BT.insideTitle)}</b><div class="unlock-grid">${BT.inside.map((x, n) => `<div class="unlock-tile${n === BT.inside.length - 1 ? ' wide' : ''}"><i aria-hidden="true">${['💬', '📊', '🎯', '🚀', '🗓️'][n] || '✅'}</i><span>${esc(x)}</span></div>`).join('')}</div>
+      <button class="btn" data-act="tocard">${esc(BT.cta2)}</button></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
     <div class="faq"><b class="pv-title">${esc(BT.faqTitle)}</b>${BT.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(BT.cta2)}</button>
@@ -464,7 +473,7 @@ function resultBeta(note = '') {
         if (btn.disabled) return;
         btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
         const orderId = newOrderId(visitor.sid);
-        let amount = PRICE.first, discountId;
+        let amount = once || offerLive() ? PRICE.first : PRICE.regular, discountId; // подписка после таймера: первый месяц по обычной цене, без скидки
         const ids = once ? ONCE && ONCE.wheel : WHEEL_IDS;
         if (WHEEL_ON && ids && wheelLive() && st.wheel.price < amount && ids[st.wheel.price.toFixed(2)]) { amount = st.wheel.price; discountId = ids[amount.toFixed(2)]; } // цена с колеса списывается только через свою скидку Paddle
         set({ orderId, orderAt: Date.now(), payAmount: amount, payPlan: once ? 'once' : 'sub', waiver: needWithdrawal() }); // сумма фиксируется в момент нажатия
@@ -494,14 +503,14 @@ function resultBeta(note = '') {
   if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR, plan: once ? 'once' : 'sub' }); set({ shown: true }); }
   if (live) timer = setInterval(() => {
     const left = d - Date.now();
-    const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = BT.wheelLeft(mmss(left));
+    const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = BT.offerLeft(mmss(left));
     const el3 = app.querySelector('[data-el=wheel-timer]'); if (el3) el3.textContent = BT.wheelLeft(mmss(left));
     const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
     if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') resultBeta(); }
   }, 1000);
 }
 function retake() {
-  const keep = { sub: st.sub, subToken: st.subToken, email: st.email, orderId: st.orderId, payAmount: st.payAmount, done: st.done, doneFor: st.doneFor,
+  const keep = { offerUntil: st.offerUntil, sub: st.sub, subToken: st.subToken, email: st.email, orderId: st.orderId, payAmount: st.payAmount, done: st.done, doneFor: st.doneFor,
     ...(subActive() ? { result: st.result, intro: st.intro, reportShown: st.reportShown } : {}) }; // у подписчика старый отчёт живёт, пока новый тест не пройден до конца
   st = fresh(); set(keep); track('restart'); set({ step: 'quiz', i: 0 }); quiz();
 }
