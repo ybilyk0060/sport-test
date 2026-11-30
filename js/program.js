@@ -5,8 +5,8 @@
 // Плюс одно упражнение на самое слабое качество из теста. Дозировка — от собственного результата ребёнка
 // в тесте и растёт каждую неделю на небольшой шаг. Во 2-й и 3-й тренировках недели — по новому упражнению из Студії.
 
-import { CONFIG } from './config.js?v=5b7d84d-mx349hs3';
-import { QUALITIES } from './scoring.js?v=5b7d84d-mx349hs3';
+import { CONFIG } from './config.js?v=ba773da-mx34niex';
+import { QUALITIES } from './scoring.js?v=ba773da-mx34niex';
 
 export const WEEKS = 4;
 export const PER_WEEK = 3;
