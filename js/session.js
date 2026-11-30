@@ -2,13 +2,13 @@
 // Из каждого упражнения берём не только счёт: темп, ритм, глубину, симметрию, устойчивость.
 // Сохраняются только итоговые числа. Кадры и точки тела не сохраняются и не отправляются.
 
-import { createBalanceRun } from './balance.js?v=5b205de-mx28onis';
-import { createSideJumpRun, createBendRun } from './motor.js?v=5b205de-mx28onis';
-import { SpecEngine, ExerciseAnalyzer, PoseSmoother, calibrationForAge } from './engine/kidsney-engine.js?v=5b205de-mx28onis';
-import { SPECS } from './engine/specs.js?v=5b205de-mx28onis';
-import { STUDIO } from './engine/specs-studio.js?v=5b205de-mx28onis';
-import { CONFIG } from './config.js?v=5b205de-mx28onis';
-import { detectPose } from './pose.js?v=5b205de-mx28onis';
+import { createBalanceRun } from './balance.js?v=d182b1b-mx34snko';
+import { createSideJumpRun, createBendRun } from './motor.js?v=d182b1b-mx34snko';
+import { SpecEngine, ExerciseAnalyzer, PoseSmoother, calibrationForAge } from './engine/kidsney-engine.js?v=d182b1b-mx34snko';
+import { SPECS } from './engine/specs.js?v=d182b1b-mx34snko';
+import { STUDIO } from './engine/specs-studio.js?v=d182b1b-mx34snko';
+import { CONFIG } from './config.js?v=d182b1b-mx34snko';
+import { detectPose } from './pose.js?v=d182b1b-mx34snko';
 
 // 27.11: человек в чёрном — видимость ног у MediaPipe падала ниже 0,5, и счёт обнулялся (баланс «потерян», бег 0).
 // Порог видимости точек для счёта и кадра снижен: лучше засчитать с небольшой погрешностью, чем не засчитать.
