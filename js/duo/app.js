@@ -1,9 +1,9 @@
 // Мини-тест «Ребёнок и вы» (страница /duo). Родитель отвечает о себе, результат сопоставляется с типом ребёнка
 // из теста «Как думает ваш ребёнок» (читается с устройства: mindtest.v1.state). Полный результат открыт подписчикам;
 // без подписки видны стиль родителя и общий вывод, остальное ведёт к тесту ребёнка. Своей оплаты здесь нет.
-import { track as trackRaw } from '../store.js?v=5910ac3-mx3bhnsa';
-import { initConsent, screenView } from '../analytics.js?v=5910ac3-mx3bhnsa';
-import { LANGS, pick, QUESTIONS, STYLE, GIVE, WATCH, NEEDS, TOGETHER, UI } from './data.js?v=5910ac3-mx3bhnsa';
+import { track as trackRaw } from '../store.js?v=5e4ee87-mx3boktk';
+import { initConsent, screenView } from '../analytics.js?v=5e4ee87-mx3boktk';
+import { LANGS, pick, QUESTIONS, STYLE, GIVE, WATCH, NEEDS, TOGETHER, UI } from './data.js?v=5e4ee87-mx3boktk';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -20,7 +20,7 @@ function pickLang() {
 const LANG = pickLang();
 const t = (k, vars = {}) => pick(UI[k], LANG).replace(/\{(\w+)\}/g, (m, v) => vars[v] ?? m);
 const p = (arr) => pick(arr, LANG);
-const loadTypes = () => (LANG === 'de' ? import('../mind/data-de.js?v=5910ac3-mx3bhnsa') : LANG === 'fr' ? import('../mind/data-fr.js?v=5910ac3-mx3bhnsa') : LANG === 'ru' ? import('../mind/data-ru.js?v=5910ac3-mx3bhnsa') : import('../mind/data-en.js?v=5910ac3-mx3bhnsa')).then((m) => m.default.types);
+const loadTypes = () => (LANG === 'de' ? import('../mind/data-de.js?v=5e4ee87-mx3boktk') : LANG === 'fr' ? import('../mind/data-fr.js?v=5e4ee87-mx3boktk') : LANG === 'ru' ? import('../mind/data-ru.js?v=5e4ee87-mx3boktk') : import('../mind/data-en.js?v=5e4ee87-mx3boktk')).then((m) => m.default.types);
 let TYPES = null;
 const ICON = { builder: '🧱', inventor: '💡', storyteller: '📖', artist: '🎨', explorer: '🧭', leader: '🚩', helper: '🤝', mover: '⚡' };
 
