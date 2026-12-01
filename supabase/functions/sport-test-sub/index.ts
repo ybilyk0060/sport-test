@@ -142,6 +142,12 @@ const isBrain = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.product ===
 const BRAIN_NAME = "Brain Age Test";
 const BRAIN_FROM = Deno.env.get("BRAIN_TEST_MAIL_FROM") || FROM;
 const BRAIN_DAYS: Record<string, number> = { w1: 7, w4: 28, w12: 84 };
+// Адрес сайта подписчика «Возраста мозга» лежит в quiz.site, колонка site у него пустая. Так общая функция sport-test-sub
+// любой версии (в том числе без поддержки этого теста) не пришлёт ему письма детских тестов: её рассылки пропускают строки без site.
+const siteOf = (s: Record<string, any> | null | undefined) => String((s && (s.site || (s.quiz && s.quiz.site))) || "");
+// Эта же функция выложена второй раз под именем brain-test-sub (её вызывает age-mind.com): там рассылки и восстановление
+// доступа работают только с подписками «Возраста мозга», детские тесты остаются за sport-test-sub.
+const onlyOf = (req: Request) => (new URL(req.url).pathname.includes("brain-test-sub") ? "brain" : "");
 const brainDays = (q: unknown) => BRAIN_DAYS[String((q as Record<string, unknown> | null)?.plan || "")] || 28;
 // Письмо после оплаты теста «Возраст мозга»: en, de, fr. Цена, срок, дата продления, ссылка доступа, отмена, гарантия.
 function brainMail(s: Record<string, unknown>, link: string) {
@@ -273,13 +279,14 @@ Deno.serve(async (req) => {
       let sub = existing;
       if (!sub) {
         const now = Date.now();
-        const days = b.quiz && b.quiz.product === "brain" ? brainDays(b.quiz) : PERIOD_DAYS; // «Возраст мозга»: 7, 28 или 84 дня по плану
+        const brainNew = !!(b.quiz && b.quiz.product === "brain");
+        const days = brainNew ? brainDays(b.quiz) : PERIOD_DAYS; // «Возраст мозга»: 7, 28 или 84 дня по плану
         const { data, error } = await db.from("sport_test_subscriptions").insert({
           order_ref: orderRef, email, mode: subMode, currency: String(b.currency || "USD").slice(0, 3), provider_sub: order?.provider_sub || null,
           first_amount: Number(b.first) || 0, regular_amount: once ? 0 : Number(b.regular) || 0, period_days: once ? 365 : days,
           started_at: new Date(now).toISOString(), paid_until: new Date(now + (once ? 365 : days) * 86400000).toISOString(),
-          quiz: once ? { ...(clip(b.quiz) || {}), plan: "once" } : clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
-          site: safeSite(String(b.returnTo || "")),
+          quiz: once ? { ...(clip(b.quiz) || {}), plan: "once" } : brainNew ? { ...(clip(b.quiz) || {}), site: safeSite(String(b.returnTo || "")) } : clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
+          site: brainNew ? null : safeSite(String(b.returnTo || "")),
         }).select("*").single();
         if (error) {
           // Строку уже создал вебхук оплаты (или параллельный запрос): берём её, если email тот же
@@ -291,7 +298,7 @@ Deno.serve(async (req) => {
       }
       // Подписку создал сервер по оплате, без ответов анкеты: браузер дописывает их при первом заходе
       if (existing && !(existing.quiz && existing.quiz.answers) && !existing.results && b.quiz && b.results) {
-        const { data: upd } = await db.from("sport_test_subscriptions").update({ quiz: isOnceSub(existing) ? { ...(clip(b.quiz) || {}), plan: "once" } : clip(b.quiz), results: clip(b.results) }).eq("id", existing.id).select("*").single();
+        const { data: upd } = await db.from("sport_test_subscriptions").update({ quiz: isOnceSub(existing) ? { ...(clip(b.quiz) || {}), plan: "once" } : isBrain(existing) ? { ...(clip(b.quiz) || {}), site: existing.quiz.site || null } : clip(b.quiz), results: clip(b.results) }).eq("id", existing.id).select("*").single();
         if (upd) sub = upd;
       }
       const token = await issueToken(sub.id);
@@ -309,11 +316,13 @@ Deno.serve(async (req) => {
       const soon = new Date(Date.now() + 3 * 86400000).toISOString();
       const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("status", "active").lte("paid_until", soon).gt("paid_until", new Date().toISOString()).limit(200);
       let sent = 0;
+      const only = onlyOf(req);
       for (const s of subs || []) {
+        if (only && s.quiz?.product !== only) continue;
         if (isBrain(s) && Number(s.period_days) < 28) continue; // «Возраст мозга», недельный план: без напоминаний
-        if (s.reminded_for === s.paid_until || !s.site || isOnceSub(s) || !(Number(s.regular_amount) > 0) || s.quiz?.remind === false) continue; // remind=false: покупатель снял галочку «напомнить» // 30.11 (Юрий): тесту мышления напоминание о продлении тоже шлём; разовую покупку пропускаем
+        if (s.reminded_for === s.paid_until || !siteOf(s) || isOnceSub(s) || !(Number(s.regular_amount) > 0) || s.quiz?.remind === false) continue; // remind=false: покупатель снял галочку «напомнить» // 30.11 (Юрий): тесту мышления напоминание о продлении тоже шлём; разовую покупку пропускаем
         const token = await issueToken(s.id);
-        const link = `${s.site}?sub=${token}`;
+        const link = `${siteOf(s)}?sub=${token}`;
         const price = money(Number(s.regular_amount), String(s.currency), String(s.lang));
         const date = fmtDate(s.paid_until, String(s.lang));
         const m = s.lang === "uk"
@@ -331,6 +340,7 @@ Deno.serve(async (req) => {
         .lte("started_at", new Date(now - 3 * 86400000).toISOString()).not("site", "is", null).limit(500);
       let nurtured = 0;
       for (const s of act || []) {
+        if (only) continue; // brain-test-sub: цепочек писем нет
         if (isBrain(s)) continue; // «Возраст мозга»: писем-цепочек нет (только подтверждение, напоминание о продлении, отмена, ссылка доступа)
         if (isMind(s)) continue; // решение Юрия 28.11: подписчику теста мышления писем после подписки не шлём (только подтверждение, отмена, ссылка доступа)
         const age = (now - Date.parse(String(s.started_at))) / 86400000;
@@ -378,7 +388,9 @@ Deno.serve(async (req) => {
       const email = String(b.email || "").trim().toLowerCase();
       const site = safeSite(String(b.returnTo || ""));
       if (!emailOk(email) || !site) return json({ ok: true });
-      const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("email", email).order("paid_until", { ascending: false }).limit(1);
+      let rq = db.from("sport_test_subscriptions").select("*").eq("email", email);
+      if (onlyOf(req)) rq = rq.eq("quiz->>product", onlyOf(req)); // brain-test-sub: только подписка «Возраста мозга»
+      const { data: subs } = await rq.order("paid_until", { ascending: false }).limit(1);
       const sub = subs && subs[0];
       if (sub && (!sub.last_restore_at || Date.now() - Date.parse(sub.last_restore_at) > 60000)) {
         const token = await issueToken(sub.id);
@@ -395,11 +407,13 @@ Deno.serve(async (req) => {
     if (b.action === "cancelreq") {
       const email = String(b.email || "").trim().toLowerCase();
       if (!emailOk(email)) return json({ ok: true });
-      const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("email", email).eq("status", "active").order("created_at", { ascending: false }).limit(5);
+      let cq = db.from("sport_test_subscriptions").select("*").eq("email", email).eq("status", "active");
+      if (onlyOf(req)) cq = cq.eq("quiz->>product", onlyOf(req)); // brain-test-sub: отменяем только подписку «Возраста мозга»
+      const { data: subs } = await cq.order("created_at", { ascending: false }).limit(5);
       for (const s0 of subs || []) {
         const r = await changeSub(s0, "cancel");
         if (!r.ok) { console.error("cancelreq provider", s0.id); await mail(FROM, "Cancellation needs manual handling", `Subscription ${s0.id}: the payment provider did not confirm the cancellation requested by email form.`); continue; }
-        const site = s0.site || safeSite(String(b.returnTo || ""));
+        const site = siteOf(s0) || safeSite(String(b.returnTo || ""));
         const m = cancelMail(String(s0.lang || b.lang || "en"), r.data!, site ? `${site}?sub=${await issueToken(s0.id)}` : "");
         await mail(email, m.subject, m.text, senderFor(s0));
       }
@@ -414,7 +428,7 @@ Deno.serve(async (req) => {
       const r = await changeSub(sub, b.action);
       if (!r.ok) return json({ error: "provider" }, 502);
       // Подтверждение расторжения письмом (§ 312k BGB, art. L215-1-1 C. conso.): сразу, со ссылкой, по которой подписку можно вернуть
-      if (b.action === "cancel" && sub.site) { const m = cancelMail(String(sub.lang || "en"), r.data, `${sub.site}?sub=${await issueToken(sub.id)}`); await mail(String(sub.email), m.subject, m.text, senderFor(sub)); }
+      if (b.action === "cancel" && siteOf(sub)) { const m = cancelMail(String(sub.lang || "en"), r.data, `${siteOf(sub)}?sub=${await issueToken(sub.id)}`); await mail(String(sub.email), m.subject, m.text, senderFor(sub)); }
       return json({ sub: view(r.data) });
     }
     if (b.action === "sync") {
