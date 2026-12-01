@@ -1,5 +1,5 @@
 // Карточка для отправки в мессенджер: рисуется на устройстве, без имени и без фото ребёнка.
-import { QUALITIES } from './scoring.js';
+import { QUALITIES } from './scoring.js?v=e72c57b-mx4idzq1';
 
 export function drawShareCard(cv, profile, T) {
   const g = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -13,8 +13,10 @@ export function drawShareCard(cv, profile, T) {
     g.font = font(600, 34); g.fillText(`${T.card.strongest}: ${T.result.qualities[profile.strongest].name}`, 72, 306);
   }
   const colors = { 3: '#1f9d6b', 2: '#e0a100', 1: '#d9682f', 0: '#b9b5c6' };
-  let y = 470;
-  for (const q of QUALITIES) {
+  let y = 450;
+  const step = Math.min(150, (H - 150 - y) / Math.max(1, QUALITIES.filter((q) => profile.qualities[q].level > 0).length));
+  const shown = QUALITIES.filter((q) => profile.qualities[q].level > 0);
+  for (const q of shown.length ? shown : QUALITIES) {
     const lvl = profile.qualities[q].level;
     g.fillStyle = '#1d1b2f'; g.font = font(700, 46); g.fillText(T.result.qualities[q].name, 72, y);
     g.fillStyle = colors[lvl]; g.font = font(700, 32); g.textAlign = 'right'; g.fillText(T.result.levels[lvl], W - 72, y); g.textAlign = 'left';
@@ -23,7 +25,7 @@ export function drawShareCard(cv, profile, T) {
       const x = 72 + i * ((W - 144 - 32) / 3 + 16), w = (W - 144 - 32) / 3;
       g.beginPath(); g.roundRect ? g.roundRect(x, y + 26, w, 22, 11) : g.rect(x, y + 26, w, 22); g.fill();
     }
-    y += 150;
+    y += step;
   }
   g.fillStyle = '#6b6880'; g.font = font(500, 30); g.fillText(T.card.foot, 72, H - 72);
 }
