@@ -1,0 +1,699 @@
+// Тест «Возраст мозга» (страница brain.html, свой сайт собирает tools/build-brain-site.mjs).
+// Воронка: первый экран → анкета (возраст и 7 вопросов) → 4 задания (память, внимание, скорость, счёт) → возраст мозга →
+// сбор плана → экран цены (3 плана подписки) → оплата → кабинет: тренировка дня, повторный тест раз в неделю, прогресс.
+// Общие с остальными тестами: настройки (config.js → CONFIG.brain), оплата Paddle (payment.js), подписка на сервере (subapi.js),
+// аналитика и согласие на cookie (analytics.js). События идут с префиксом brain_. Состояние — braintest.v1.state, sid посетителя общий.
+// Режим предпросмотра (CONFIG.brain.live = false): оплата на тестовом экране, сервер и аналитика не трогаются.
+
+import { CONFIG } from '../config.js?v=e72c57b-mx4idzq1';
+import { payment, newOrderId, loadPaddle } from '../payment.js?v=e72c57b-mx4idzq1';
+import { track as trackRaw, state as visitor } from '../store.js?v=e72c57b-mx4idzq1';
+import { initConsent, sendLead, screenView } from '../analytics.js?v=e72c57b-mx4idzq1';
+import * as subapi from '../subapi.js?v=e72c57b-mx4idzq1';
+import { UI, LANG_NAMES } from './texts.js?v=e72c57b-mx4idzq1';
+import { score, SKILLS, GAME_SKILL, dailyPlan, dayNumber, streak, retestDue, nextRetestIn } from './scoring.js?v=e72c57b-mx4idzq1';
+import { play, META, TEST_TASKS } from './games.js?v=e72c57b-mx4idzq1';
+
+const app = document.getElementById('app');
+const params = new URLSearchParams(location.search);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DAY = 86400000;
+const B = CONFIG.brain;
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+// Короткие раунды игр для сквозного прогона (tools/e2e-brain.mjs): только на localhost, по ?fast=1
+const FAST = LOCAL && (() => { try { if (params.get('fast')) sessionStorage.setItem('brain.fast', params.get('fast')); return sessionStorage.getItem('brain.fast') === '1'; } catch { return false; } })();
+
+// --- Живой режим: только когда владелец включил и в Paddle заведены цены ---
+const IDS = (B.paddle && B.paddle.prices) || {};
+// На localhost всегда предпросмотр (сквозные тесты и разработка не трогают оплату и аналитику); живой режим там — только по ?live=1
+const LIVE = !!B.live && !!(IDS.USD && IDS.USD.w1 && IDS.USD.w4 && IDS.USD.w12) && CONFIG.paymentProvider === 'paddle' && (!LOCAL || params.get('live') === '1');
+if (B.subFn) subapi.useFn(B.subFn); // своя копия функции подписки (brain-test-sub)
+const SERVER = LIVE && subapi.subOn();
+
+// --- Язык: ?lang=…, затем сохранённый выбор, затем язык браузера, затем CONFIG.brain.defaultLang. В живом режиме открыты только языки
+// из CONFIG.brain.langs (для них есть страница условий и письма). В предпросмотре доступны все языки из texts.js. Переключатель на первом
+// экране показывается, когда языков больше одного. ---
+const LANGS = Object.keys(UI).filter((l) => !LIVE || (B.langs || ['en']).includes(l));
+const LANG_KEY = 'braintest.lang';
+function pickLang() {
+  const ok = (l) => (l && LANGS.includes(l) ? l : null);
+  const q = ok(params.get('lang'));
+  let saved = null;
+  try { if (q) localStorage.setItem(LANG_KEY, q); saved = localStorage.getItem(LANG_KEY); } catch { /* нет доступа */ }
+  // Язык браузера: первый из списка предпочтений, для которого есть перевод (de-AT → de, fr-CA → fr)
+  const nav = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).map((x) => String(x).slice(0, 2).toLowerCase()).map(ok).find(Boolean);
+  return q || ok(saved) || nav || ok(B.defaultLang) || LANGS[0] || 'en';
+}
+let LANG = pickLang();
+let T = UI[LANG];
+function setLang(l) {
+  if (!LANGS.includes(l) || l === LANG) return;
+  LANG = l; T = UI[l];
+  try { localStorage.setItem(LANG_KEY, l); } catch { /* нет доступа */ }
+  document.title = T.title; document.documentElement.lang = T.lang;
+}
+const langSwitch = () => (LANGS.length < 2 ? '' : `<div class="b-langs">${LANGS.map((l) => `<button${l === LANG ? ' class="on"' : ''} data-act="lang" data-k="${l}">${esc(LANG_NAMES[l] || l)}</button>`).join('')}</div>`);
+
+// --- Валюта: по часовому поясу, затем по региону языка. Проверка: ?cur=GBP ---
+function pickCur() {
+  const q = params.get('cur');
+  if (q && B.prices[q]) return q;
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* нет */ }
+  const reg = (/-([A-Za-z]{2})$/.exec(navigator.language || '') || [])[1] || '';
+  if (tz === 'Europe/London' || tz === 'Europe/Belfast') return 'GBP';
+  if (tz.startsWith('Australia/')) return 'AUD';
+  if (tz === 'Pacific/Auckland' || tz === 'Pacific/Chatham') return 'NZD';
+  if (/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Montreal|Moncton)$/.test(tz)) return 'CAD';
+  if (tz.startsWith('Europe/') && !/Kyiv|Kiev|Moscow|Minsk|Istanbul/.test(tz)) return 'EUR';
+  if (!tz) return { GB: 'GBP', AU: 'AUD', NZ: 'NZD', CA: 'CAD', IE: 'EUR', DE: 'EUR', FR: 'EUR', NL: 'EUR' }[reg.toUpperCase()] || 'USD';
+  return 'USD';
+}
+const CUR0 = pickCur();
+// В живом режиме валюта без id цен Paddle платит в долларах
+const CUR = LIVE && !(IDS[CUR0] && IDS[CUR0].w1 && IDS[CUR0].w4 && IDS[CUR0].w12) ? 'USD' : CUR0;
+const PRICE = B.prices[CUR];
+// Формат денег и дат: на английском — по стране валюты, на остальных языках — по языку (29,99 $ · 24 февраля)
+const CUR_LOC = { USD: 'en-US', GBP: 'en-GB', EUR: 'en-IE', AUD: 'en-AU', NZD: 'en-NZ', CAD: 'en-CA' }[CUR] || 'en-US';
+const loc = () => (LANG === 'en' ? CUR_LOC : LANG);
+const money = (n) => new Intl.NumberFormat(loc(), { style: 'currency', currency: CUR, minimumFractionDigits: 2 }).format(n);
+const fmtDate = (t) => new Date(t).toLocaleDateString(loc(), { day: 'numeric', month: 'long' });
+const planOf = (id) => B.plans.find((p) => p.id === id) || B.plans.find((p) => p.id === B.defaultPlan);
+// ЕС и Великобритания: строка о немедленном доступе у кнопки оплаты
+const needWithdrawal = () => { try { return /^Europe\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch { return false; } };
+
+// Страница условий: своя на каждом языке запуска; для остальных (русский предпросмотр) — английская
+const DOCS = ['en', 'de', 'fr'];
+const legalUrl = (k) => `legal-brain-${DOCS.includes(LANG) ? LANG : 'en'}.html#${k}`;
+const legalLinks = () => `<nav class="legal-links">${['pricing', 'terms', 'refund', 'privacy', 'contact'].map((k) => `<a href="${legalUrl(k)}">${esc(T.legal[k])}</a>`).join('')}<a href="?cancel=1">${esc(T.sub.cancelLink)}</a></nav>`;
+
+// --- Состояние ---
+const KEY = 'braintest.v1.state';
+const fresh = () => ({ step: 'landing', i: 0, age: null, quiz: {}, task: 0, raw: {}, result: null, testedAt: 0, ages: [], focus: null, mins: null, when: null, b: 0,
+  plan: B.defaultPlan, email: '', orderId: null, orderAt: 0, payAmount: null, payPlan: null, pending: null, pendingAt: 0, sub: null, subToken: null,
+  done: {}, doneDays: [], stats: {}, startedAt: Date.now() });
+let st = fresh();
+try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') st = { ...fresh(), ...v }; } catch { /* нет доступа */ }
+const set = (patch) => { Object.assign(st, patch); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* нет доступа */ } if (patch.step && LIVE) screenView('brain', patch.step, LANG); return st; };
+// У подписчика каждое событие несёт номер дня подписки: по нему видно удержание и день отмены. В предпросмотре аналитика молчит.
+const track = (name, props = {}) => (LIVE ? trackRaw(`brain_${name}`, { app: 'brain', lang: LANG, ...(st.sub && st.sub.startedAt ? { day: dayNumber(st.sub.startedAt) } : {}), ...props }) : undefined);
+
+// --- Экран ---
+let game = null; // идущая игра: при смене экрана останавливается
+let onBack = null;
+window.addEventListener('popstate', () => { if (onBack) onBack(); });
+function screen(html, handlers = {}, cls = '') {
+  if (game) { game.stop(); game = null; }
+  onBack = null;
+  app.innerHTML = `<section class="screen brain ${cls}">${html}</section>`;
+  app.firstElementChild.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (b && handlers[b.dataset.act]) handlers[b.dataset.act](b, e);
+  });
+  window.scrollTo(0, 0);
+}
+function toast(text) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+const cleanUrl = () => { try { history.replaceState(null, '', location.pathname); } catch { /* нет */ } };
+const pushHist = () => { try { history.pushState(null, ''); } catch { /* нет */ } };
+const subActive = () => !!(st.sub && Date.now() < st.sub.paidUntil);
+const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+const SK_ICON = { memory: '🧠', focus: '🎯', speed: '⚡', math: '➕' };
+const unit = (id, v) => T.unit[META[id].unit](v);
+const previewBar = () => (LIVE ? '' : `<div class="b-preview">${esc(T.pay.preview)}</div>`);
+
+// --- Первый экран ---
+const ART = `<svg class="b-hero-art" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3657e0"/><stop offset="1" stop-color="#6a45d8"/></linearGradient></defs>
+  <circle cx="100" cy="100" r="92" fill="#e3e9ff"/><circle cx="100" cy="100" r="70" fill="url(#bg)"/>
+  <g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M62 92l26-22 30 14 22-18"/><path d="M62 92l22 30 34-10 22 16"/><path d="M88 70l-4 52M118 84v28"/></g>
+  <g fill="#fff"><circle cx="62" cy="92" r="7"/><circle cx="88" cy="70" r="7"/><circle cx="118" cy="84" r="7"/><circle cx="140" cy="66" r="7"/><circle cx="84" cy="122" r="7"/><circle cx="118" cy="112" r="7"/><circle cx="140" cy="128" r="7"/></g></svg>`;
+function landing() {
+  set({ step: 'landing' });
+  screen(`${langSwitch()}<div class="hero">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1><p class="promise">${esc(T.land.sub)}</p></div>
+    <button class="btn" data-act="start">${esc(T.land.cta)}</button>
+    <ul class="b-facts">${T.land.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul>
+    <p class="small muted center">${esc(T.land.note)}</p>
+    <div class="grow"></div>
+    ${LIVE ? '' : `<details class="fold b-demo"><summary>${esc(T.demo.h)}</summary><p class="small muted">${esc(T.demo.lead)}</p>
+      <button class="btn line" data-act="demo" data-k="result">${esc(T.demo.result)}</button><button class="btn line" data-act="demo" data-k="offer">${esc(T.demo.offer)}</button>
+      <button class="btn line" data-act="demo" data-k="paid" data-d="1">${esc(T.demo.day1)}</button><button class="btn line" data-act="demo" data-k="paid" data-d="9">${esc(T.demo.day9)}</button>
+      <button class="btn ghost" data-act="demo" data-k="reset">${esc(T.demo.reset)}</button></details>`}
+    <button class="link center" data-act="restore">${esc(T.pay.restore)}</button>
+    ${legalLinks()}`, {
+    start: () => { track('quiz_start'); set({ step: 'quiz', i: 0 }); quiz(); },
+    restore: () => restore(),
+    demo: (b) => demoGo(b.dataset.k, Number(b.dataset.d) || 1),
+    lang: (b) => { setLang(b.dataset.k); landing(); },
+  });
+}
+
+// --- Анкета: возраст + 7 вопросов. На результат влияют только задания; ответы идут в советы и план. ---
+const qSteps = () => ['age', ...T.quiz.items.map((q) => q.id)];
+function quiz() {
+  const all = qSteps(), i = Math.min(st.i || 0, all.length - 1), id = all[i];
+  const head = `<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button><div class="progress"><i style="width:${Math.round(((i + 1) / (all.length + 4)) * 100)}%"></i></div><span class="small muted">${esc(T.quiz.count(i + 1, all.length))}</span></div>`;
+  const next = () => {
+    track('quiz_answer', { q: i + 1 });
+    pushHist();
+    if (i + 1 >= all.length) { track('quiz_done'); set({ step: 'tasks', task: 0 }); return tasksInfo(); }
+    set({ i: i + 1 }); quiz();
+  };
+  const back = () => { if (i === 0) return landing(); set({ i: i - 1 }); quiz(); };
+  if (id === 'age') {
+    const ok = () => {
+      const el = app.querySelector('[data-el=age]'), v = Math.round(Number(el.value));
+      if (!(v >= 18 && v <= 99)) { toast(T.quiz.ageBad); el.focus(); return; }
+      set({ age: v }); next();
+    };
+    screen(`${head}<h1 class="qtitle">${esc(T.quiz.ageQ)}</h1><p class="muted">${esc(T.quiz.ageLead)}</p>
+      <input class="field b-age-in" data-el="age" type="number" inputmode="numeric" pattern="[0-9]*" min="18" max="99" placeholder="${esc(T.quiz.agePh)}" value="${st.age || ''}" autocomplete="off">
+      <div class="grow"></div><button class="btn" data-act="ok">${esc(T.common.next)}</button>`, { back, ok });
+    const el = app.querySelector('[data-el=age]');
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    onBack = back;
+    return;
+  }
+  const q = T.quiz.items.find((x) => x.id === id), sel = st.quiz[id];
+  screen(`${head}<h1 class="qtitle">${esc(q.text)}</h1>
+    <div class="opts emo ph-no-capture">${q.options.map((x, n) => `<button class="opt${sel === n ? ' sel' : ''}" data-act="pick" data-n="${n}"><i class="em" aria-hidden="true">${q.em[n] || ''}</i><span>${esc(x)}</span></button>`).join('')}</div>`, {
+    back,
+    pick: (b0) => { const b = b0.closest('.opt') || b0, box = b.parentElement; if (box.dataset.busy) return; box.dataset.busy = '1'; set({ quiz: { ...st.quiz, [id]: Number(b.dataset.n) } }); b.classList.add('sel'); setTimeout(next, 120); },
+  });
+  onBack = back;
+}
+
+// --- Задания теста ---
+const dots = (i, n) => `<div class="b-dots">${[...Array(n).keys()].map((k) => `<i${k <= i ? ' class="on"' : ''}></i>`).join('')}</div>`;
+function tasksInfo() {
+  const I = T.quiz.info;
+  screen(`<div class="b-intro"><span class="tag">${esc(I.h)}</span><p>${esc(I.p)}</p><p class="muted">${esc(I.note)}</p><p class="muted">${esc(T.tasks.lead)}</p></div>
+    <div class="grow"></div><button class="btn" data-act="go">${esc(T.common.next)}</button>`, { go: () => { track('tasks_info'); taskIntro(); } });
+  onBack = () => { set({ step: 'quiz' }); quiz(); };
+}
+// kind: 'test' — первое прохождение, 'retest' — еженедельный замер подписчика
+function taskIntro(kind = 'test') {
+  const i = Math.min(st.task || 0, TEST_TASKS.length - 1), [skill, gid] = TEST_TASKS[i], X = T.tasks.intro[gid];
+  if (kind === 'test') set({ step: 'tasks' });
+  screen(`${dots(i, TEST_TASKS.length)}<div class="b-intro"><span class="small muted">${esc(T.tasks.step(i + 1, TEST_TASKS.length))}</span><div class="ic" aria-hidden="true">${SK_ICON[skill]}</div><h1>${esc(X.h)}</h1><p>${esc(X.p)}</p></div>
+    <div class="grow"></div><button class="btn" data-act="go">${esc(T.tasks.go)}</button>${kind === 'retest' ? `<button class="link center" data-act="quit">${esc(T.daily.home)}</button>` : ''}`, {
+    go: () => runTask(kind),
+    quit: () => { set({ task: 0, rraw: null }); home(); },
+  });
+  if (kind === 'test') onBack = () => { if (i === 0) tasksInfo(); else taskIntro(kind); };
+}
+async function runTask(kind) {
+  const i = st.task || 0, [skill, gid] = TEST_TASKS[i];
+  screen('<div class="g-host" data-el="host" style="display:flex;flex-direction:column;flex:1"></div>');
+  onBack = () => taskIntro(kind); // «назад» во время задания: задание начинается заново
+  pushHist();
+  track(kind === 'retest' ? 'retest_task_start' : 'task_start', { n: i + 1, skill });
+  const g = play(gid, app.querySelector('[data-el=host]'), { T, mode: 'test', fast: FAST });
+  game = g;
+  let res;
+  try { res = await g.done; } catch (e) { if (g.isStop(e)) return; throw e; }
+  game = null;
+  const key = kind === 'retest' ? 'rraw' : 'raw';
+  set({ [key]: { ...(st[key] || {}), [skill]: res.raw }, task: i + 1 });
+  track(kind === 'retest' ? 'retest_task_done' : 'task_done', { n: i + 1, skill, value: res.main });
+  if (i + 1 < TEST_TASKS.length) return taskIntro(kind);
+  return kind === 'retest' ? finishRetest() : finishTest();
+}
+// Сырые числа заданий одной строкой — для пересчёта возрастных кривых по своим данным
+const rawProps = (raw) => ({ m_span: raw.memory && raw.memory.span, f_rt: raw.focus && raw.focus.rt, f_acc: raw.focus && raw.focus.acc, s_rt: raw.speed && raw.speed.rt, a_right: raw.math && raw.math.right, a_wrong: raw.math && raw.math.wrong });
+function finishTest() {
+  const result = score(st.raw, st.age), now = Date.now();
+  if (!result) return landing();
+  set({ result, testedAt: now, ages: [{ t: now, age: result.brainAge, levels: result.levels, skillAges: result.skillAges }], step: 'result', task: 0 }); // перезагрузка во время подсчёта вернёт на результат
+  track('test_done', { age: st.age, brain: result.brainAge, delta: result.delta, ...rawProps(st.raw) });
+  if (LIVE) sendLead(visitor.sid + '-b', 'brain_test_complete');
+  calc(() => result_());
+}
+function calc(then, C = T.calc) {
+  const steps = C.steps || C.buildSteps;
+  screen(`<div class="center calc"><div class="spinner"></div><h2>${esc(C.h || C.building)}</h2><ul>${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`);
+  const lis = app.querySelectorAll('.calc li');
+  let k = 0;
+  const per = Math.max(380, Math.round((CONFIG.calcMs || 3200) / (lis.length + 1)));
+  const tick = setInterval(() => { if (lis[k]) lis[k].classList.add('on'); k++; if (k > lis.length) { clearInterval(tick); then(); } }, per);
+}
+
+// --- Результат: число и два навыка открыты, разбор по навыкам закрыт ---
+const deltaLine = (r) => (r.delta == null ? '' : r.delta < 0 ? T.result.younger(-r.delta) : r.delta > 0 ? T.result.older(r.delta) : T.result.same);
+const ageCard = (r) => `<div class="b-age ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num">${r.brainAge}<small>${esc(T.result.years(r.brainAge))}</small></div>${r.delta == null ? '' : `<span class="delta">${esc(deltaLine(r))}</span>`}${r.realAge ? `<span class="real">${esc(T.result.real(r.realAge))}</span>` : ''}</div>`;
+// Навыки: полоска (50 — как у ровесников) и «возраст навыка». До оплаты — размыто, настоящие числа в разметку не попадают.
+const bars = (x, locked = false) => `<div class="b-bars${locked ? ' locked' : ''} ph-no-capture"${locked ? ' aria-hidden="true"' : ''}>${SKILLS.map((k, n) => `<div class="b-bar"><span>${SK_ICON[k]} ${esc(T.skills[k])}</span><i><b style="width:${locked ? [62, 48, 71, 55][n] : Math.max(6, (x.levels || {})[k] ?? 0)}%"></b></i><em>${locked ? esc(T.result.skillAgeMask) : esc(T.result.skillAge(((x.skillAges || {})[k]) ?? '–'))}</em></div>`).join('')}</div>${locked ? '' : `<p class="small muted">${esc(T.result.skillsNote)}</p>`}`;
+function result_() {
+  const r = st.result;
+  if (!r) return landing();
+  if (subActive()) return home();
+  set({ step: 'result' });
+  screen(`${ageCard(r)}
+    <div class="b-two ph-no-capture"><div><span>${esc(T.result.strongest)}</span><b>${SK_ICON[r.strongest]} ${esc(T.skills[r.strongest])}</b></div><div><span>${esc(T.result.weakest)}</span><b>${SK_ICON[r.weakest]} ${esc(T.skills[r.weakest])}</b></div></div>
+    <button class="btn" data-act="build">${esc(T.result.cta)}</button>
+    <h2 class="sec-title">${esc(T.result.locked)}</h2>${bars(r, true)}<p class="b-lock">🔒 ${esc(T.result.lockedNote)}</p>
+    <details class="fold"><summary>${esc(T.result.how)}</summary><p>${esc(T.result.howP)}</p></details>
+    <p class="fine">${esc(T.disclaimer)}</p>
+    <button class="link center" data-act="share">${esc(T.result.share)}</button>
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>
+    ${legalLinks()}`, {
+    build: () => { track('build_start'); set({ step: 'build', b: 0 }); build(); },
+    share: () => share(r),
+    again: () => retake(),
+  });
+  if (!st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta }); set({ resultShown: true }); }
+}
+function retake() {
+  const keep = { sub: st.sub, subToken: st.subToken, email: st.email, age: st.age, quiz: st.quiz };
+  st = fresh(); set(keep); track('restart'); set({ step: 'tasks', task: 0 }); taskIntro();
+}
+function share(r) {
+  const text = T.result.shareText(r.brainAge), url = location.origin + location.pathname;
+  track('share');
+  if (navigator.share) navigator.share({ text, url }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(`${text} ${url}`).then(() => toast(T.common.copied)).catch(() => {});
+}
+
+// --- Сбор плана: фокус (2 навыка), минуты в день, время дня ---
+function build() {
+  const r = st.result;
+  if (!r) return landing();
+  const b = st.b || 0, Bt = T.build;
+  const head = `<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button><div class="progress"><i style="width:${Math.round(((b + 1) / 3) * 100)}%"></i></div></div>`;
+  const back = () => { if (b === 0) return result_(); set({ b: b - 1 }); build(); };
+  if (b === 0) {
+    const sel = new Set(st.focus && st.focus.length ? st.focus : r.order.slice(-2));
+    screen(`${head}<h1 class="qtitle">${esc(Bt.focusQ)}</h1><p class="muted">${esc(Bt.focusLead)}</p>
+      <div class="b-pick ph-no-capture">${SKILLS.map((k) => `<button class="opt${sel.has(k) ? ' sel' : ''}" data-act="t" data-k="${k}">${SK_ICON[k]} ${esc(T.skills[k])}</button>`).join('')}</div>
+      <div class="grow"></div><button class="btn" data-act="go">${esc(T.common.next)}</button>`, {
+      back,
+      t: (el) => { const k = el.dataset.k; if (sel.has(k)) { if (sel.size > 1) sel.delete(k); } else { if (sel.size >= 2) sel.delete([...sel][0]); sel.add(k); } app.querySelectorAll('.b-pick .opt').forEach((x) => x.classList.toggle('sel', sel.has(x.dataset.k))); },
+      go: () => { set({ focus: SKILLS.filter((k) => sel.has(k)), b: 1 }); track('build_focus', { focus: [...sel].join(',') }); pushHist(); build(); },
+    });
+  } else {
+    const isMins = b === 1, list = isMins ? Bt.mins : Bt.whens, vals = isMins ? [5, 10, 15] : [0, 1, 2, 3], cur = isMins ? st.mins : st.when, em = isMins ? ['⏱️', '⏳', '🕒'] : ['🌅', '🥪', '🌙', '🔀'];
+    screen(`${head}<h1 class="qtitle">${esc(isMins ? Bt.minsQ : Bt.whenQ)}</h1>
+      <div class="opts emo">${list.map((x, n) => `<button class="opt${cur === vals[n] ? ' sel' : ''}" data-act="pick" data-n="${n}"><i class="em" aria-hidden="true">${em[n]}</i><span>${esc(x)}</span></button>`).join('')}</div>`, {
+      back,
+      pick: (b0) => {
+        const el = b0.closest('.opt') || b0, n = Number(el.dataset.n);
+        el.classList.add('sel');
+        if (isMins) { set({ mins: vals[n], b: 2 }); pushHist(); return setTimeout(build, 120); }
+        set({ when: vals[n] }); track('plan_built', { mins: st.mins, when: vals[n] });
+        setTimeout(() => calc(() => { set({ step: 'offer' }); offer(); }, { building: Bt.building, buildSteps: Bt.buildSteps }), 120);
+      },
+    });
+  }
+  onBack = back;
+}
+
+// --- Экран цены ---
+const focusNames = () => { const f = (st.focus && st.focus.length ? st.focus : st.result.order.slice(-2)).map((k) => T.skills[k]); return [f[0], f[1] || T.skills[SKILLS.find((k) => T.skills[k] !== f[0])]]; };
+function offer(note = '') {
+  const r = st.result;
+  if (!r) return landing();
+  if (subActive()) return home();
+  set({ step: 'offer' });
+  const P = T.pay, mins = st.mins || 10, [fa, fb] = focusNames();
+  const cur = planOf(st.plan), price = PRICE[cur.id];
+  const renewAt = Date.now() + cur.weeks * 7 * DAY;
+  screen(`${previewBar()}${ageCard(r)}
+    <div class="paywall" id="paywall"><h2>${esc(P.h(fa, fb))}</h2><p class="muted">${esc(P.lead(mins))}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
+    <ul class="points">${P.bullets(mins).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <h3 id="plans">${esc(P.plansH)}</h3>
+    <div class="b-plans" data-el="plans">${B.plans.map((p) => `<button class="b-plan${p.id === cur.id ? ' sel' : ''}" data-act="plan" data-k="${p.id}">${p.best ? `<span class="best">${esc(P.best)}</span>` : ''}<i class="dot"></i><span class="nm"><b>${esc(P.plan(p.weeks))}</b><small>${esc(P.perWeek(money(Math.round((PRICE[p.id] / p.weeks) * 100) / 100)))}</small></span><span class="pr">${esc(money(PRICE[p.id]))}</span></button>`).join('')}</div>
+    <div class="price-card no-disc">
+      <p class="renew" data-el="renew">${esc(P.renew(money(price), cur.weeks, fmtDate(renewAt)))}</p>
+      <p class="b-guar">${esc(P.guarantee)}</p>
+      <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
+      <p class="fine consent-line" data-el="fine">${esc(P.fine(money(price), cur.weeks))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <button class="btn" data-act="pay" data-el="paybtn">${esc(P.cta(money(price)))}</button>
+      <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
+    <h3>${esc(P.weeksH)}</h3><ol class="b-weeks">${P.weekPlan(fa, fb).map((x, n) => `<li><b>${esc(P.week(n + 1))}</b><span>${esc(x)}</span></li>`).join('')}</ol>
+    <h3>${esc(T.result.locked)}</h3>${bars(r, true)}
+    ${P.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
+    <p class="fine">${esc(T.disclaimer)}</p>
+    ${legalLinks()}</div>
+    <button class="link center" data-act="restore">${esc(P.restore)}</button>
+    <button class="link center" data-act="back">${esc(T.common.back)}</button>
+    <div class="sticky-pay" data-el="sticky"><span>${esc(P.sticky)}<b data-el="sprice">${esc(money(price))}</b></span><button class="btn" data-act="toprice">${esc(P.stickyBtn)}</button></div>`, {
+    back: () => result_(),
+    restore: () => restore(),
+    toprice: () => { track('sticky_click'); const c = app.querySelector('#plans'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    plan: (el) => {
+      const p = planOf(el.dataset.k), pr = PRICE[p.id];
+      set({ plan: p.id }); track('plan_pick', { plan: p.id, amount: pr, currency: CUR });
+      app.querySelectorAll('.b-plan').forEach((x) => x.classList.toggle('sel', x.dataset.k === p.id));
+      app.querySelector('[data-el=renew]').textContent = P.renew(money(pr), p.weeks, fmtDate(Date.now() + p.weeks * 7 * DAY));
+      app.querySelector('[data-el=fine]').textContent = P.fine(money(pr), p.weeks) + (needWithdrawal() ? ' ' + P.instant : '');
+      app.querySelector('[data-el=paybtn]').textContent = P.cta(money(pr));
+      app.querySelector('[data-el=sprice]').textContent = money(pr);
+    },
+    pay: (btn) => {
+      const emailEl = app.querySelector('[data-el=email]'), email = emailEl.value.trim();
+      if (!emailOk(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
+      if (btn.disabled) return;
+      btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
+      const p = planOf(st.plan), amount = PRICE[p.id], orderId = newOrderId(visitor.sid);
+      set({ email, orderId, orderAt: Date.now(), payAmount: amount, payPlan: p.id, waiver: needWithdrawal() });
+      track('pay_click', { provider: LIVE ? payment.name : 'test', amount, plan: p.id, currency: CUR });
+      if (!LIVE) return testPay(orderId);
+      const ret = new URL(location.href); ret.search = ''; ret.hash = '';
+      Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular: amount, plan: p.id, priceId: IDS[CUR][p.id], description: T.pay.testPayTitle }))
+        .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
+    },
+  }, 'has-sticky');
+  const emailEl = app.querySelector('[data-el=email]');
+  emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
+  const pc = app.querySelector('[data-el=plans]'), sticky = app.querySelector('[data-el=sticky]');
+  if (pc && sticky && 'IntersectionObserver' in window) {
+    // Плашка с ценой видна, пока блок планов ещё ниже экрана
+    new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
+    if (!st.priceSeen) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: price, currency: CUR, plan: cur.id }); } } }, { threshold: 0.5 }); io.observe(pc); }
+  }
+  if (!st.shown) { track('paywall_shown', { amount: price, currency: CUR, plan: cur.id }); set({ shown: true }); }
+}
+// Предпросмотр: тестовый экран оплаты (настоящих платежей нет, полей карты нет)
+function testPay(orderId) {
+  const p = planOf(st.payPlan), row = (k, v) => `<div class="rowline"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
+  screen(`${previewBar()}<h1 class="rtitle">${esc(T.pay.testPayTitle)}</h1>
+    <div class="box">${row(T.pay.planRow, T.pay.plan(p.weeks))}${row(T.sub.price, money(st.payAmount))}${row(T.pay.emailRow, st.email)}</div>
+    <p class="small muted">${esc(T.pay.testNote)}</p>
+    <div class="grow"></div><button class="btn" data-act="ok">${esc(T.pay.testOk)}</button><button class="btn ghost" data-act="no">${esc(T.pay.testNo)}</button>`, {
+    ok: () => { startSub(orderId); home(); },
+    no: () => offer(),
+  });
+}
+
+// --- Доступ без входа: письмо со ссылкой ---
+function restore() {
+  screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button></div>
+    <h1 class="qtitle">${esc(T.pay.restore)}</h1>
+    <input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" maxlength="120" placeholder="${esc(T.pay.restoreAsk)}" value="${esc(st.email || '')}">
+    <div class="grow"></div><button class="btn" data-act="send">${esc(T.pay.restoreSend)}</button>`, {
+    back: () => route(),
+    send: async (b) => {
+      const email = app.querySelector('[data-el=email]').value.trim();
+      if (!emailOk(email)) { toast(T.pay.emailPlain); return; }
+      b.disabled = true;
+      if (SERVER) { try { await subapi.restore(email, LANG); } catch { b.disabled = false; toast(T.sub.error); return; } }
+      track('sub_restore_asked'); toast(T.pay.restoreSent); route();
+    },
+  });
+}
+
+// --- После оплаты ---
+function activateServer() {
+  if (!SERVER || !st.orderId) return Promise.resolve(false);
+  const r = st.result, p = planOf((st.sub && st.sub.plan) || st.payPlan), amount = st.payAmount ?? PRICE[p.id];
+  return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: amount, regular: amount, test: false, lang: LANG,
+    // Ответы анкеты про сон, спорт и привычки на сервер НЕ уходят: они нужны только для советов на этом устройстве
+    quiz: { product: B.product, plan: p.id, age: st.age, focus: st.focus, mins: st.mins, ...(st.waiver ? { waiver: true } : {}) },
+    results: r ? { product: B.product, brainAge: r.brainAge, levels: r.levels, values: r.values } : { product: B.product } })
+    .then((x) => { set({ subToken: x.token, ...(x.email ? { email: x.email } : {}), sub: { ...st.sub, ...subapi.fromServer(x.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
+    .catch((e) => { if (e && e.status === 402 && st.sub && !st.sub.test) set({ sub: null, subToken: null }); track('sub_server', { ok: false }); return false; }); // 402: заказ не оплачен или деньги возвращены
+}
+function startSub(orderId) {
+  const now = Date.now(), p = planOf(st.payPlan || st.plan), amount = st.payAmount ?? PRICE[p.id];
+  set({ orderId, pending: null, subToken: null, shown: false, sub: { status: 'active', startedAt: now, paidUntil: now + p.weeks * 7 * DAY, orderId, test: !LIVE, plan: p.id, price: amount, cur: CUR } });
+  track('paid', { provider: LIVE ? payment.name : 'test', amount, currency: CUR, plan: p.id, test: !LIVE, order: orderId });
+  activateServer();
+}
+// Возврат с оплаты в браузер, где нет этого заказа: доступ выдаёт сервер по email оплаты
+function claim(orderId) {
+  screen(`<h1 class="qtitle">${esc(T.pay.claimTitle)}</h1><p class="muted">${esc(T.pay.claimLead)}</p>
+    <input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" maxlength="120" placeholder="${esc(T.pay.emailPh)}" value="${esc(st.email || '')}">
+    <div class="grow"></div><button class="btn" data-act="send">${esc(T.pay.claimSend)}</button><button class="link center" data-act="skip">${esc(T.common.skip)}</button>`, {
+    send: async (b) => {
+      const email = app.querySelector('[data-el=email]').value.trim();
+      if (!emailOk(email)) { toast(T.pay.emailPlain); return; }
+      b.disabled = true;
+      const paid = await payment.verify(orderId, 5);
+      if (paid) { set({ email, orderId, payAmount: null }); if (await activateServer()) { track('paid_claimed'); return home(); } }
+      set({ orderId: null, orderAt: 0 });
+      b.disabled = false; toast(T.pay.claimFail);
+    },
+    skip: () => route(),
+  });
+}
+
+// --- Кабинет подписчика ---
+const today = () => dayNumber(st.sub.startedAt);
+const focusOf = () => (st.focus && st.focus.length ? st.focus : st.result ? st.result.order.slice(-2) : []);
+const todayPlan = () => dailyPlan(today(), focusOf(), st.mins || 10);
+const doneToday = () => st.done[today()] || [];
+const gameBest = (id) => (st.stats[id] ? unit(id, st.stats[id].best) : null);
+function chart(list, real) {
+  if (list.length < 2) return `<p class="small muted">${esc(T.home.trendOne)}</p>`;
+  const W = 320, H = 130, px = 26, py = 18, vals = list.map((x) => x.age).concat(real ? [real] : []);
+  const lo = Math.min(...vals) - 2, hi = Math.max(...vals) + 2;
+  const x = (i) => px + (i * (W - 2 * px)) / (list.length - 1), y = (v) => py + ((hi - v) * (H - 2 * py)) / (hi - lo);
+  return `<svg class="b-chart ph-no-capture" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T.home.trend)}">
+    ${real ? `<line x1="${px}" x2="${W - px}" y1="${y(real)}" y2="${y(real)}" stroke="#b9c0d6" stroke-width="1.5" stroke-dasharray="5 5"/>` : ''}
+    <polyline fill="none" stroke="#3657e0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${list.map((p, i) => `${x(i)},${y(p.age)}`).join(' ')}"/>
+    ${list.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.age)}" r="5" fill="#fff" stroke="#3657e0" stroke-width="3"/><text x="${x(i)}" y="${y(p.age) - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#161a2e">${p.age}</text>`).join('')}</svg>${real ? `<p class="small muted">${esc(T.home.trendLegend)}</p>` : ''}`;
+}
+function habitTips() {
+  const out = [];
+  for (const k of ['sleep', 'move', 'learn', 'read']) { const a = st.quiz[k]; if (a != null && T.habits[k][a]) out.push(T.habits[k][a]); }
+  return out;
+}
+function subLine() {
+  const s = st.sub, p = planOf(s.plan);
+  return s.status === 'active' ? T.sub.nextCharge(fmtDate(s.paidUntil), money(s.price ?? PRICE[p.id])) : T.sub.cancelledUntil(fmtDate(s.paidUntil));
+}
+function home() {
+  if (!subActive()) return st.result ? offer() : landing();
+  const r = st.result, H = T.home;
+  if (!r) { // подписка есть (ссылка из письма на новом устройстве), а тест здесь не пройден
+    set({ step: 'home' });
+    screen(`<span class="badge">${esc(H.badge)}</span><div class="hero"><h1>${esc(T.land.h1)}</h1><p class="promise">${esc(H.needTest)}</p></div><div class="grow"></div><button class="btn" data-act="start">${esc(T.land.cta)}</button>`, {
+      start: () => { track('quiz_start'); set({ step: 'quiz', i: 0 }); quiz(); },
+    });
+    return;
+  }
+  set({ step: 'home' });
+  const day = today(), plan = todayPlan(), done = doneToday(), left = plan.filter((id) => !done.includes(id)), all = left.length === 0;
+  const last = st.ages[st.ages.length - 1] || { age: r.brainAge, levels: r.levels, skillAges: r.skillAges, t: st.testedAt };
+  const due = retestDue(st.sub.startedAt, last.t), tips = habitTips(), n = streak(st.doneDays, day);
+  const gi = (id, right) => `<li><span class="gi" aria-hidden="true">${META[id].icon}</span><span class="gn"><b>${esc(T.games[id].name)}</b><small>${esc(gameBest(id) ? H.best(gameBest(id)) : T.games[id].how)}</small></span>${right}</li>`;
+  screen(`<div class="b-head"><span class="badge">${esc(H.badge)}</span><span class="b-streak">🔥 ${esc(H.streak(n))}</span></div>
+    <div class="b-card${all ? '' : ' hot'}"><h2>${esc(H.todayH(day))}</h2>
+      ${all ? `<p>✅ ${esc(H.doneToday)}</p>` : `<p class="muted">${esc(H.todayLead(plan.length, st.mins || 10))}</p>`}
+      <ul class="b-glist">${plan.map((id) => gi(id, done.includes(id) ? '<span class="ok">✓</span>' : '')).join('')}</ul>
+      ${all ? '' : `<button class="btn" data-act="start">${esc(done.length ? H.cont : H.start)}</button>`}</div>
+    <div class="b-card ph-no-capture"><h2>${esc(H.ageH)}</h2>
+      <div class="b-agerow"><span class="n">${last.age}</span>${r.realAge ? `<span class="d">${esc(T.result.real(r.realAge))}</span>` : ''}</div>
+      ${chart(st.ages, r.realAge)}
+      ${due ? `<p><b>${esc(H.retestNow)}</b></p><button class="btn line" data-act="retest">${esc(H.retestBtn)}</button>` : `<p class="small muted">${esc(H.retestIn(nextRetestIn(Math.max(last.t, st.sub.startedAt))))}</p>`}</div>
+    <div class="b-card"><h2>${esc(H.skillsH)}</h2>${bars(last)}</div>
+    ${tips.length ? `<details class="fold"><summary>${esc(H.habitsH)}</summary><ul class="b-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    <details class="fold"><summary>${esc(H.gamesH)}</summary><ul class="b-glist">${Object.keys(META).map((id) => gi(id, `<button class="b-mini" data-act="free" data-k="${id}">${esc(H.play)}</button>`)).join('')}</ul></details>
+    <p class="small muted center">${esc(subLine())}</p>
+    <button class="link center" data-act="manage">${esc(H.manage)}</button>
+    <p class="fine">${esc(T.disclaimer)}</p>
+    ${legalLinks()}`, {
+    start: () => { track('daily_open', { n: day, left: left.length }); daily(); },
+    retest: () => { track('retest_open', { n: st.ages.length }); set({ task: 0, rraw: {} }); taskIntro('retest'); },
+    free: (b) => { track('free_play', { key: b.dataset.k }); playGame(b.dataset.k, { free: true }); },
+    manage: () => { track('sub_manage_open'); manage(); },
+  });
+  if (!st.homeShown) { track('report_shown'); set({ homeShown: true }); }
+}
+// Тренировка дня: игры по очереди
+function daily() {
+  if (!subActive()) return route();
+  const plan = todayPlan(), done = doneToday(), next = plan.find((id) => !done.includes(id));
+  if (!next) return home();
+  playGame(next, { index: plan.indexOf(next) + 1, total: plan.length });
+}
+function playGame(id, { free = false, index = 0, total = 0 } = {}) {
+  const G = T.games[id], D = T.daily;
+  set({ step: 'home' });
+  screen(`${free ? '' : dots(index - 1, total)}<div class="b-intro">${free ? '' : `<span class="small muted">${esc(D.of(index, total))}</span>`}<div class="ic" aria-hidden="true">${META[id].icon}</div><h1>${esc(G.name)}</h1><p>${esc(G.how)}</p>${gameBest(id) ? `<p class="muted">${esc(T.home.best(gameBest(id)))}</p>` : ''}</div>
+    <div class="grow"></div><button class="btn" data-act="go">${esc(D.go)}</button><button class="link center" data-act="quit">${esc(free ? D.home : D.quit)}</button>`, {
+    quit: () => home(),
+    go: async () => {
+      screen('<div class="g-host" data-el="host" style="display:flex;flex-direction:column;flex:1"></div><button class="link center g-quit" data-act="quit">' + esc(D.quit) + '</button>', { quit: () => home() });
+      onBack = () => home();
+      pushHist();
+      const g = play(id, app.querySelector('[data-el=host]'), { T, mode: 'train', level: st.stats[id] ? st.stats[id].best : 0, fast: FAST });
+      game = g;
+      let res;
+      try { res = await g.done; } catch (e) { if (g.isStop(e)) return; throw e; }
+      game = null;
+      const old = st.stats[id], better = META[id].better === 'low' ? (a, b) => a < b : (a, b) => a > b;
+      const pb = !!old && better(res.main, old.best);
+      set({ stats: { ...st.stats, [id]: { best: !old || pb ? res.main : old.best, last: res.main, plays: (old ? old.plays : 0) + 1 } } });
+      const day = today(), plan = todayPlan(), inPlan = plan.includes(id) && !doneToday().includes(id);
+      if (inPlan) set({ done: { ...st.done, [day]: [...doneToday(), id] } });
+      const allDone = plan.every((x) => (st.done[day] || []).includes(x));
+      const justFinished = inPlan && allDone && !st.doneDays.includes(day);
+      if (justFinished) set({ doneDays: [...st.doneDays, day] });
+      track('game_done', { key: id, skill: GAME_SKILL[id], value: res.main, pb, free, n: day });
+      if (justFinished) track('daily_done', { n: day, streak: streak(st.doneDays, day), games: plan.length });
+      const nx = !free && !allDone;
+      screen(`<div class="b-res"><span class="small muted">${esc(G.name)}</span><div class="big">${esc(unit(id, res.main))}</div>${pb ? `<span class="pb">★ ${esc(D.pb)}</span>` : ''}${old ? `<p class="muted">${esc(T.home.best(unit(id, pb ? res.main : old.best)))}</p>` : ''}
+        ${justFinished ? `<h2>${esc(D.doneH)}</h2><p>${esc(D.doneP(streak(st.doneDays, day)))}</p>` : ''}</div>
+        <div class="grow"></div><button class="btn" data-act="next">${esc(nx ? D.next : D.home)}</button>${nx ? `<button class="link center" data-act="home">${esc(D.home)}</button>` : ''}`, {
+        next: () => (nx ? daily() : home()),
+        home: () => home(),
+      });
+    },
+  });
+  onBack = () => home();
+}
+// Еженедельный повторный тест
+function finishRetest() {
+  const rr = st.rraw || {}, result = score(rr, st.age), now = Date.now();
+  if (!result) return home();
+  const was = (st.ages[st.ages.length - 1] || {}).age ?? st.result.brainAge;
+  set({ ages: [...st.ages, { t: now, age: result.brainAge, levels: result.levels, skillAges: result.skillAges }].slice(-26), rraw: null, task: 0 });
+  track('retest_done', { n: st.ages.length, brain: result.brainAge, was, age: st.age, ...rawProps(rr) });
+  calc(() => {
+    screen(`${ageCard({ ...result, delta: st.result.realAge ? result.brainAge - st.result.realAge : null, realAge: st.result.realAge })}<p class="lead center">${esc(T.retest.done(was, result.brainAge))}</p>${bars(result)}
+      <div class="grow"></div><button class="btn" data-act="home">${esc(T.daily.home)}</button>`, { home: () => home() });
+  });
+}
+
+// --- Подписка: статус, отмена, возобновление ---
+function manage(confirm = false) {
+  const S = T.sub, sub = st.sub;
+  if (!sub) return route();
+  set({ step: 'manage' });
+  const p = planOf(sub.plan), row = (k, v) => `<div class="rowline"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
+  const change = async (action) => {
+    // Настоящая подписка меняется только на сервере (он отменяет списания у Paddle). Без ответа сервера «отменено» не показываем.
+    if (!st.subToken && !sub.test && SERVER) await activateServer();
+    if (st.subToken && SERVER) {
+      try { const r = await subapi[action](st.subToken); set({ sub: { ...st.sub, ...subapi.fromServer(r.sub) } }); } catch { toast(S.error); return false; }
+    } else if (sub.test || !SERVER) set({ sub: { ...st.sub, status: action === 'cancel' ? 'cancelled' : 'active' } });
+    else { toast(S.error); return false; }
+    return true;
+  };
+  screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button></div><h1 class="rtitle">${esc(S.manage)}</h1>
+    <div class="box">${row(S.status, sub.status === 'active' ? S.active : S.cancelledS)}${row(S.paidUntil, fmtDate(sub.paidUntil))}${sub.status === 'active' ? row(S.price, S.perPeriod(money(sub.price ?? PRICE[p.id]), p.weeks)) : ''}</div>
+    <p class="small">${esc(subLine())}</p><div class="grow"></div>
+    ${sub.status === 'active' ? (confirm ? `<p><b>${esc(S.cancelAsk)}</b></p><button class="btn" data-act="yes">${esc(S.cancelYes)}</button><button class="btn ghost" data-act="no">${esc(S.cancelNo)}</button>`
+      : `<button class="btn line" data-act="cancel">${esc(S.cancel)}</button>`) : `<button class="btn" data-act="resume">${esc(S.resume)}</button>`}
+    ${legalLinks()}`, {
+    back: () => home(),
+    cancel: () => { track('sub_cancel_ask'); manage(true); },
+    no: () => manage(),
+    yes: async () => { if (await change('cancel')) { track('sub_cancelled', { test: !!sub.test, plan: p.id }); toast(S.cancelDone); manage(); } },
+    resume: async () => { if (await change('resume')) { track('sub_resumed'); toast(S.resumeDone); manage(); } },
+  });
+}
+// Расторжение без входа: email оплаты и одна кнопка. Подтверждение приходит письмом.
+function cancelForm() {
+  const S = T.sub;
+  screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button></div>
+    <h1 class="qtitle">${esc(S.cancelLink)}</h1><p class="muted">${esc(S.cancelReqLead)}</p>
+    <input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" maxlength="120" placeholder="${esc(T.pay.restoreAsk)}" value="${esc(st.email || '')}">
+    <div class="grow"></div><button class="btn" data-act="send">${esc(S.cancelReqSend)}</button>`, {
+    back: () => route(),
+    send: async (b) => {
+      const email = app.querySelector('[data-el=email]').value.trim();
+      if (!emailOk(email)) { toast(T.pay.emailPlain); return; }
+      b.disabled = true;
+      if (SERVER) { try { await subapi.cancelReq(email, LANG); } catch { b.disabled = false; toast(S.error); return; } }
+      track('sub_cancel_form');
+      if (st.sub && st.email && st.email.toLowerCase() === email.toLowerCase()) set({ sub: { ...st.sub, status: 'cancelled' } });
+      screen(`<div class="hero"><h1>${esc(S.cancelReqDone)}</h1><p class="promise">${esc(S.cancelReqNote)}</p></div><div class="grow"></div><button class="btn line" data-act="ok">${esc(T.common.next)}</button>`, { ok: () => route() });
+    },
+  });
+}
+
+function route() {
+  if (subActive()) return st.step === 'manage' ? manage() : home();
+  if (st.step === 'quiz') return quiz();
+  if (st.step === 'tasks') return taskIntro();
+  if (st.step === 'result' && st.result) return result_();
+  if (st.step === 'build' && st.result) return build();
+  if (st.result && st.step !== 'landing') return offer(); // в т.ч. подписка закончилась: показываем экран цены, а не первый экран
+  return landing();
+}
+
+// Баннер согласия рисует общий модуль; тексты и ссылку подставляем свои
+function localizeConsent() {
+  const el = document.querySelector('.consent');
+  if (!el || !T.consent) return;
+  const a = el.querySelector('a'), p = el.querySelector('p'), bs = el.querySelectorAll('button');
+  if (a) a.href = legalUrl('privacy');
+  if (p && a) { p.firstChild.textContent = T.consent.text + ' '; a.textContent = T.consent.more; }
+  if (bs[0]) bs[0].textContent = T.consent.decline;
+  if (bs[1]) bs[1].textContent = T.consent.accept;
+}
+// Образец результата для просмотра экранов без прохождения (только предпросмотр и localhost)
+const SAMPLE = { memory: { span: 5.53, rounds: 5 }, focus: { rt: 640, acc: 0.94 }, speed: { rt: 372, early: 0 }, math: { right: 10, wrong: 1 } };
+
+// Образец прохождения: экран результата, экран цены или кабинет подписчика на N-й день. Только предпросмотр или localhost.
+function demoGo(kind, day = 1) {
+  if (LIVE && !LOCAL) return route();
+  if (kind === 'reset') { st = fresh(); set({}); return landing(); }
+  const now = Date.now(), age = st.age || 47; day = Math.max(1, day);
+  if (!st.result) { const result = score(SAMPLE, age); set({ age, raw: SAMPLE, result, testedAt: now, ages: [{ t: now, age: result.brainAge, levels: result.levels, skillAges: result.skillAges }], focus: result.order.slice(-2), mins: 10, when: 0, quiz: { sleep: 1, move: 1, learn: 1, read: 1 } }); }
+  if (kind === 'paid') {
+    const t0 = now - (day - 1) * DAY; // «N-й день подписки»: первый замер сдвигаем к её началу, иначе повторный тест не откроется
+    set({ payPlan: st.plan, payAmount: PRICE[st.plan], testedAt: Math.min(st.testedAt || t0, t0), ages: st.ages.map((x, i) => (i === 0 ? { ...x, t: Math.min(x.t, t0) } : x)),
+      sub: { status: 'active', startedAt: t0, paidUntil: now + 28 * DAY, test: true, plan: st.plan, price: PRICE[st.plan], cur: CUR } });
+    return home();
+  }
+  set({ sub: null });
+  return kind === 'offer' ? offer() : result_();
+}
+
+async function boot() {
+  document.title = T.title;
+  document.documentElement.lang = T.lang;
+  screen('<div class="center calc"><div class="spinner"></div></div>');
+  if (LIVE) { initConsent(); localizeConsent(); }
+
+  // Просмотр экранов без прохождения и без денег: ?demo=result | offer | paid (&day=9). Только предпросмотр или localhost.
+  if (params.get('demo') && (!LIVE || LOCAL)) { const k = params.get('demo'), d = Number(params.get('day')) || 1; cleanUrl(); return demoGo(k, d); }
+
+  // Ссылка доступа из письма (?sub=…): подписка и ответы приезжают с сервера, на любом устройстве
+  if (params.get('sub') && SERVER) {
+    const token = params.get('sub');
+    try {
+      const s = (await subapi.status(token)).sub, q = s.quiz || {};
+      const patch = { subToken: token, sub: { ...subapi.fromServer(s), plan: q.plan || B.defaultPlan, price: s.regular || undefined, cur: s.currency } };
+      if (!st.result && q.product === B.product) Object.assign(patch, { age: q.age || null, focus: q.focus || null, mins: q.mins || null });
+      set(patch); cleanUrl(); track('sub_restored');
+      return home();
+    } catch { cleanUrl(); route(); toast(T.sub.error); return; }
+  }
+  // Статус подписки с сервера (отмена на другом устройстве или из письма, продление)
+  if (st.subToken && SERVER) await Promise.race([subapi.status(st.subToken).then((r) => { set({ sub: { ...st.sub, ...subapi.fromServer(r.sub) } }); }).catch(() => {}), new Promise((res) => setTimeout(res, 4000))]);
+  // Активация на сервере не прошла в прошлый раз (сеть): повторяем
+  if (st.sub && !st.subToken && !st.sub.test) activateServer();
+  if (LIVE) {
+    // Ссылка оплаты из Paddle (?_ptxn=…): Paddle.js сам откроет окно оплаты
+    if (params.get('_ptxn') && CONFIG.paddleCheckout) loadPaddle().catch(() => {});
+    // Возврат после оплаты: доступ открывается только после подтверждения сервером
+    const ret = payment.readReturn(location.href), back = ret.status === 'check';
+    if (back) {
+      cleanUrl();
+      if (ret.orderId && ret.orderId !== st.orderId) return claim(ret.orderId);
+      if (st.orderId) set({ pending: st.orderId, pendingAt: Date.now() });
+    }
+    if (st.pending && (subActive() || Date.now() - (st.pendingAt || 0) > 2 * DAY)) set({ pending: null });
+    if (st.pending) {
+      screen(`<div class="center calc"><div class="spinner"></div><h2>${esc(T.pay.checking)}</h2></div>`);
+      if (await payment.verify(st.pending, back ? 15 : 2)) { startSub(st.pending); return home(); }
+      if (back) track('pay_unconfirmed', { provider: payment.name });
+      if (back || st.result) return st.result ? offer(T.pay.pending) : landing();
+    } else if (st.orderId && !subActive() && Date.now() - (st.orderAt || 0) < 2 * DAY) {
+      // Оплата могла пройти, а возврата на сайт не было: тихо проверяем последний заказ
+      const oid = st.orderId;
+      Promise.resolve(payment.verify(oid, 1)).then((ok) => { if (ok && !subActive() && st.orderId === oid) { startSub(oid); home(); } }).catch(() => {});
+    }
+  }
+  if (params.get('cancel')) { cleanUrl(); return cancelForm(); }
+  track('open', { ref: document.referrer ? (() => { try { return new URL(document.referrer).hostname; } catch { return ''; } })() : '', utm: params.get('utm_source') || '' });
+  route();
+}
+boot();

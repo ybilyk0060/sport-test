@@ -28,7 +28,10 @@ async function paddle(path: string, method: string, body?: unknown) {
   if (!r.ok) throw new Error(`paddle ${r.status} ${(await r.text()).slice(0, 200)}`);
   return r.json();
 }
-const SITE_HOSTS = (Deno.env.get("SPORT_TEST_RETURN_HOSTS") || "kids-test.com,www.kids-test.com,ybilyk0060.github.io,localhost,127.0.0.1").split(",").concat(["kids-mind.com", "www.kids-mind.com"]);
+const SITE_HOSTS = (Deno.env.get("SPORT_TEST_RETURN_HOSTS") || "kids-test.com,www.kids-test.com,ybilyk0060.github.io,localhost,127.0.0.1").split(",").concat(["kids-mind.com", "www.kids-mind.com"])
+  // Тест «Возраст мозга»: age-mind.com; другие домены — через запятую в BRAIN_TEST_HOSTS
+  .concat(["age-mind.com", "www.age-mind.com"])
+  .concat((Deno.env.get("BRAIN_TEST_HOSTS") || "").split(",").map((x) => x.trim()).filter(Boolean));
 const BREVO = Deno.env.get("BREVO_API_KEY");
 const FROM = Deno.env.get("SPORT_TEST_MAIL_FROM") || "support@kids-test.com";
 const PERIOD_DAYS = 30;
@@ -91,7 +94,7 @@ async function changeSub(sub: Record<string, any>, action: "cancel" | "resume"):
   const { data } = await db.from("sport_test_subscriptions").update(patch).eq("id", sub.id).select("*").single();
   return { ok: true, data };
 }
-const senderFor = (s: Record<string, any>) => (isMind(s) ? ({ de: "Welcher Denktyp ist Ihr Kind?", fr: "Quel est le style de pensée de votre enfant ?" } as Record<string, string>)[String(s.lang)] || "What kind of thinker is your child?" : undefined);
+const senderFor = (s: Record<string, any>) => (isBrain(s) ? BRAIN_NAME : isMind(s) ? ({ de: "Welcher Denktyp ist Ihr Kind?", fr: "Quel est le style de pensée de votre enfant ?" } as Record<string, string>)[String(s.lang)] || "What kind of thinker is your child?" : undefined);
 function cancelMail(lang: string, s: Record<string, any>, link: string) {
   const L = ["de", "fr", "uk"].includes(lang) ? lang : "en";
   const until = fmtDate(s.paid_until, L);
@@ -108,7 +111,7 @@ async function mail(to: string, subject: string, text: string, name = "Kids stre
   if (!BREVO) return false;
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": BREVO, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: { email: FROM, name }, to: [{ email: to }], subject, textContent: text }),
+    body: JSON.stringify({ sender: { email: name === BRAIN_NAME ? BRAIN_FROM : FROM, name }, to: [{ email: to }], subject, textContent: text }),
   });
   if (!r.ok) { lastMailError = `${r.status} ${(await r.text()).slice(0, 200)}`; console.error("brevo", lastMailError); }
   return r.ok;
@@ -133,6 +136,29 @@ function appsLine(lang: string) {
 // Цепочка после оплаты: день 3, день 7, затем раз в 30 дней приглашение на повторный тест
 // Тест «Как думает ваш ребёнок» (страница /mind): подписка та же, письма свои (en, de, fr). Признак — quiz.product === "mind".
 const isMind = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.product === "mind");
+// Тест «Возраст мозга» (свой сайт, взрослые): признак — quiz.product === "brain". Три плана: w1, w4, w12 (7, 28, 84 дня),
+// продление по той же цене. Срок берётся из плана; дальше дату оплаченного периода ведёт вебхук Paddle (billing_period.ends_at).
+const isBrain = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.product === "brain");
+const BRAIN_NAME = "Brain Age Test";
+const BRAIN_FROM = Deno.env.get("BRAIN_TEST_MAIL_FROM") || FROM;
+const BRAIN_DAYS: Record<string, number> = { w1: 7, w4: 28, w12: 84 };
+const brainDays = (q: unknown) => BRAIN_DAYS[String((q as Record<string, unknown> | null)?.plan || "")] || 28;
+// Письмо после оплаты теста «Возраст мозга»: en, de, fr. Цена, срок, дата продления, ссылка доступа, отмена, гарантия.
+function brainMail(s: Record<string, unknown>, link: string) {
+  const L = s.lang === "de" || s.lang === "fr" ? String(s.lang) : "en";
+  const price = money(Number(s.regular_amount) || Number(s.first_amount), String(s.currency), L), days = Number(s.period_days) || 28, w = Math.max(1, Math.round(days / 7));
+  const date = fmtDate(s.paid_until, L);
+  if (L === "de") {
+    const per = w === 1 ? "1 Woche" : `${w} Wochen`, every = w === 1 ? "jede Woche" : `alle ${w} Wochen`;
+    return { subject: "Ihr Abo ist aktiv: Gehirnalter-Test", text: `Vielen Dank! Ihr Trainingsplan ist aktiv.\n\nZahlung: ${price} für ${per}.\nDas Abo verlängert sich automatisch für ${price} ${every}, das nächste Mal am ${date}, bis Sie kündigen.\n\nÖffnen Sie Ihr Training auf jedem Gerät:\n${link}\n\nJederzeit kündbar: Link öffnen, dann „Mein Abo“ → „Abo kündigen“, oder über „Verträge hier kündigen“ unten auf der Seite. Danach wird nichts mehr abgebucht, und der Zugang bleibt bis zum Ende des bezahlten Zeitraums.\n\nMit dem Abschluss haben Sie ausdrücklich verlangt, dass der Zugang sofort beginnt; sobald das Training geöffnet ist, erlischt Ihr Widerrufsrecht. Unsere 14-Tage-Geld-zurück-Garantie für die erste Zahlung gilt weiterhin: Antworten Sie einfach auf diese E-Mail.\n\nDer Gehirnalter-Test ist ein Trainingswerkzeug, kein medizinischer Test.\n\nFragen: ${BRAIN_FROM}` };
+  }
+  if (L === "fr") {
+    const per = w === 1 ? "1 semaine" : `${w} semaines`, every = w === 1 ? "chaque semaine" : `toutes les ${w} semaines`;
+    return { subject: "Votre abonnement est actif\u00a0: test d’âge cérébral", text: `Merci\u00a0! Votre programme d’entraînement est actif.\n\nPaiement\u00a0: ${price} pour ${per}.\nL’abonnement se renouvelle automatiquement à ${price} ${every}, le prochain renouvellement le ${date}, jusqu’à la résiliation.\n\nOuvrez votre entraînement sur n’importe quel appareil\u00a0:\n${link}\n\nRésiliable à tout moment\u00a0: ouvrez le lien, puis «\u00a0Mon abonnement\u00a0» → «\u00a0Résilier l’abonnement\u00a0», ou utilisez «\u00a0Résilier votre contrat\u00a0» en bas de page. Aucun paiement n’est prélevé ensuite, et l’accès reste ouvert jusqu’à la fin de la période payée.\n\nEn vous abonnant, vous avez demandé l’accès immédiat au contenu\u00a0; dès l’ouverture de l’entraînement, vous renoncez à votre droit de rétractation de 14 jours. Notre garantie satisfait ou remboursé de 14 jours sur le premier paiement reste valable\u00a0: répondez simplement à cet e-mail.\n\nLe test d’âge cérébral est un outil d’entraînement, pas un test médical.\n\nQuestions\u00a0: ${BRAIN_FROM}` };
+  }
+  const per = w === 1 ? "1 week" : `${w} weeks`, every = w === 1 ? "week" : `${w} weeks`;
+  return { subject: "You’re subscribed: Brain Age Test training", text: `Thank you! Your training plan is active.\n\nPayment: ${price} for ${per}.\nIt renews automatically at ${price} every ${every}, next on ${date}, until you cancel.\n\nOpen your training on any device:\n${link}\n\nCancel any time: open the link, then “My subscription” → “Cancel subscription”, or use “Cancel subscription” at the bottom of the page. No further payments are taken after that, and access stays until the end of the paid period.\n\nBy subscribing you asked for access to start immediately; once the training has opened, the 14-day right of withdrawal ends. Our 14-day money-back guarantee on your first payment still applies: just reply to this email.\n\nBrain Age Test is a training tool, not a medical test.\n\nQuestions: ${BRAIN_FROM}` };
+}
 function mindMail(kind: "terms" | "once" | "d3" | "d7" | "retest", lang: string, s: Record<string, unknown>, link: string) {
   const L = lang === "de" || lang === "fr" ? lang : "en";
   const first = money(Number(s.first_amount), String(s.currency), L), regular = money(Number(s.regular_amount), String(s.currency), L);
@@ -247,10 +273,11 @@ Deno.serve(async (req) => {
       let sub = existing;
       if (!sub) {
         const now = Date.now();
+        const days = b.quiz && b.quiz.product === "brain" ? brainDays(b.quiz) : PERIOD_DAYS; // «Возраст мозга»: 7, 28 или 84 дня по плану
         const { data, error } = await db.from("sport_test_subscriptions").insert({
           order_ref: orderRef, email, mode: subMode, currency: String(b.currency || "USD").slice(0, 3), provider_sub: order?.provider_sub || null,
-          first_amount: Number(b.first) || 0, regular_amount: once ? 0 : Number(b.regular) || 0, period_days: once ? 365 : PERIOD_DAYS,
-          started_at: new Date(now).toISOString(), paid_until: new Date(now + (once ? 365 : PERIOD_DAYS) * 86400000).toISOString(),
+          first_amount: Number(b.first) || 0, regular_amount: once ? 0 : Number(b.regular) || 0, period_days: once ? 365 : days,
+          started_at: new Date(now).toISOString(), paid_until: new Date(now + (once ? 365 : days) * 86400000).toISOString(),
           quiz: once ? { ...(clip(b.quiz) || {}), plan: "once" } : clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
           site: safeSite(String(b.returnTo || "")),
         }).select("*").single();
@@ -270,7 +297,7 @@ Deno.serve(async (req) => {
       const token = await issueToken(sub.id);
       const site = safeSite(String(b.returnTo || ""));
       let mailed: boolean | null = null;
-      if (site && !existing) { const m = isMind(sub) ? mindMail(isOnceSub(sub) ? "once" : "terms", String(sub.lang || "en"), sub, `${site}?sub=${token}`) : termsMail(String(b.lang || "en"), sub, `${site}?sub=${token}`); mailed = await mail(email, m.subject, m.text, senderFor(sub)); }
+      if (site && !existing) { const m = isBrain(sub) ? brainMail(sub, `${site}?sub=${token}`) : isMind(sub) ? mindMail(isOnceSub(sub) ? "once" : "terms", String(sub.lang || "en"), sub, `${site}?sub=${token}`) : termsMail(String(b.lang || "en"), sub, `${site}?sub=${token}`); mailed = await mail(email, m.subject, m.text, senderFor(sub)); }
       return json({ token, sub: view(sub), ...(viaOrder ? { email } : {}), mailed, mailError: mailed === false ? (BREVO ? lastMailError : "no BREVO_API_KEY") : undefined, from: FROM });
     }
 
@@ -283,6 +310,7 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("status", "active").lte("paid_until", soon).gt("paid_until", new Date().toISOString()).limit(200);
       let sent = 0;
       for (const s of subs || []) {
+        if (isBrain(s) && Number(s.period_days) < 28) continue; // «Возраст мозга», недельный план: без напоминаний
         if (s.reminded_for === s.paid_until || !s.site || isOnceSub(s) || !(Number(s.regular_amount) > 0) || s.quiz?.remind === false) continue; // remind=false: покупатель снял галочку «напомнить» // 30.11 (Юрий): тесту мышления напоминание о продлении тоже шлём; разовую покупку пропускаем
         const token = await issueToken(s.id);
         const link = `${s.site}?sub=${token}`;
@@ -291,10 +319,10 @@ Deno.serve(async (req) => {
         const m = s.lang === "uk"
           ? { subject: `Через 3 дні продовження підписки: ${price}`, text: `${date} підписка продовжиться за ${price} на наступні ${PERIOD_DAYS} днів.\n\nЯкщо не хочете продовжувати — скасуйте в один дотик:\n${link}\n\nПитання: ${FROM}` }
           : s.lang === "fr"
-          ? { subject: `Votre abonnement se renouvelle dans 3 jours\u00a0: ${price}`, text: `Le ${date}, votre abonnement se renouvelle pour ${price} pour ${PERIOD_DAYS} jours de plus.\n\nSi vous ne souhaitez pas continuer, ouvrez le lien et résiliez dans «\u00a0Mon abonnement\u00a0»\u00a0:\n${link}\n\nQuestions\u00a0: ${FROM}` }
+          ? { subject: `Votre abonnement se renouvelle dans 3 jours\u00a0: ${price}`, text: `Le ${date}, votre abonnement se renouvelle pour ${price} pour ${Number(s.period_days) || PERIOD_DAYS} jours de plus.\n\nSi vous ne souhaitez pas continuer, ouvrez le lien et résiliez dans «\u00a0Mon abonnement\u00a0»\u00a0:\n${link}\n\nQuestions\u00a0: ${FROM}` }
           : s.lang === "de"
-          ? { subject: `In 3 Tagen verlängert sich Ihr Abo: ${price}`, text: `Am ${date} verlängert sich Ihr Abo für ${price} um weitere ${PERIOD_DAYS} Tage.\n\nWenn Sie nicht verlängern möchten, öffnen Sie den Link und kündigen Sie unter „Mein Abo“:\n${link}\n\nFragen: ${FROM}` }
-          : { subject: `Your subscription renews in 3 days: ${price}`, text: `On ${date} your subscription renews for ${price} for another ${PERIOD_DAYS} days.\n\nIf you don't want to continue, open the link and cancel in “My subscription”:\n${link}\n\nQuestions: ${FROM}` };
+          ? { subject: `In 3 Tagen verlängert sich Ihr Abo: ${price}`, text: `Am ${date} verlängert sich Ihr Abo für ${price} um weitere ${Number(s.period_days) || PERIOD_DAYS} Tage.\n\nWenn Sie nicht verlängern möchten, öffnen Sie den Link und kündigen Sie unter „Mein Abo“:\n${link}\n\nFragen: ${FROM}` }
+          : { subject: `Your subscription renews in 3 days: ${price}`, text: `On ${date} your subscription renews for ${price} for another ${Number(s.period_days) || PERIOD_DAYS} days.\n\nIf you don't want to continue, open the link and cancel in “My subscription”:\n${link}\n\nQuestions: ${FROM}` };
         if (await mail(s.email, m.subject, m.text, senderFor(s))) { await db.from("sport_test_subscriptions").update({ reminded_for: s.paid_until }).eq("id", s.id); sent++; }
       }
       // Цепочка: день 3 и 7 (onboard_step 1, 2), повторный тест раз в 30 дней. Пропущенные шаги не досылаем: только самый свежий.
@@ -303,6 +331,7 @@ Deno.serve(async (req) => {
         .lte("started_at", new Date(now - 3 * 86400000).toISOString()).not("site", "is", null).limit(500);
       let nurtured = 0;
       for (const s of act || []) {
+        if (isBrain(s)) continue; // «Возраст мозга»: писем-цепочек нет (только подтверждение, напоминание о продлении, отмена, ссылка доступа)
         if (isMind(s)) continue; // решение Юрия 28.11: подписчику теста мышления писем после подписки не шлём (только подтверждение, отмена, ссылка доступа)
         const age = (now - Date.parse(String(s.started_at))) / 86400000;
         const step = Number(s.onboard_step || 0);
@@ -357,7 +386,7 @@ Deno.serve(async (req) => {
         const lang = String(b.lang || "en");
         const link = `${site}?sub=${token}`;
         const subject = lang === "uk" ? "Доступ до підписки" : lang === "de" ? "Zugang zu Ihrem Abo" : lang === "fr" ? "Accès à votre abonnement" : "Access to your subscription";
-        const text = lang === "uk" ? `Відкрийте програму на цьому пристрої:\n${link}` : lang === "de" ? `${isMind(sub) ? "Öffnen Sie Ihren Bericht" : "Öffnen Sie das Programm"} auf diesem Gerät:\n${link}` : lang === "fr" ? `Ouvrez votre accès sur cet appareil\u00a0:\n${link}` : `${isMind(sub) ? "Open your report" : "Open the program"} on this device:\n${link}`;
+        const text = lang === "uk" ? `Відкрийте програму на цьому пристрої:\n${link}` : lang === "de" ? `${isBrain(sub) ? "Öffnen Sie Ihr Training" : isMind(sub) ? "Öffnen Sie Ihren Bericht" : "Öffnen Sie das Programm"} auf diesem Gerät:\n${link}` : lang === "fr" ? `Ouvrez votre accès sur cet appareil\u00a0:\n${link}` : `${isBrain(sub) ? "Open your training" : isMind(sub) ? "Open your report" : "Open the program"} on this device:\n${link}`;
         await mail(email, subject, text, senderFor(sub));
       }
       return json({ ok: true }); // одинаковый ответ — по email нельзя узнать, есть ли подписка

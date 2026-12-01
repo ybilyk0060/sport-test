@@ -180,13 +180,15 @@ Deno.serve(async (req) => {
         // Повтор безопасен: вторая активация того же заказа возвращает уже созданную строку и письмо не шлёт.
         const cd = d.custom_data || {};
         // 30.11: email из браузера может не прийти (поле убрано с экрана цены) — берём почту покупателя из Paddle
-        const buyer = cd.st_product === "mind" ? (str(cd.st_email, 200) || await customerEmail(String(d.customer_id || ""))) : "";
-        if (type === "transaction.completed" && d.origin !== "subscription_recurring" && cd.st_product === "mind" && buyer) {
+        // 01.12: то же для теста «Возраст мозга» (st_product = "brain", st_plan = w1 | w4 | w12)
+        const stp = String(cd.st_product || ""), auto = stp === "mind" || stp === "brain";
+        const buyer = auto ? (str(cd.st_email, 200) || await customerEmail(String(d.customer_id || ""))) : "";
+        if (type === "transaction.completed" && d.origin !== "subscription_recurring" && auto && buyer) {
           const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
           try {
             if (subId) await db.from("sport_test_orders").update({ provider_sub: subId }).eq("order_ref", orderRef);
             const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sport-test-sub`, { method: "POST", headers: { "content-type": "application/json" }, signal: ctl.signal,
-              body: JSON.stringify({ action: "activate", email: buyer, orderRef, currency: cur || "USD", first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0, lang: str(cd.st_lang, 2), returnTo: str(cd.st_site, 300), quiz: { product: "mind", ...(cd.st_remind === "0" ? { remind: false } : {}) } }) });
+              body: JSON.stringify({ action: "activate", email: buyer, orderRef, currency: cur || "USD", first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0, lang: str(cd.st_lang, 2), returnTo: str(cd.st_site, 300), quiz: stp === "brain" ? { product: "brain", plan: str(cd.st_plan, 4) } : { product: "mind", ...(cd.st_remind === "0" ? { remind: false } : {}) } }) });
             if (!r.ok) console.error("auto-activate", r.status, (await r.text()).slice(0, 200));
           } catch (e) { console.error("auto-activate", String(e)); } finally { clearTimeout(t); }
         }

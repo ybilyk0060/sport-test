@@ -14,6 +14,7 @@
 import { CONFIG } from './config.js?v=e72c57b-mx4idzq1';
 import { track } from './store.js?v=e72c57b-mx4idzq1';
 import { adContext } from './analytics.js?v=e72c57b-mx4idzq1';
+import { fnUrl } from './subapi.js?v=e72c57b-mx4idzq1';
 
 const testProvider = {
   name: 'test',
@@ -121,10 +122,11 @@ const paddleProvider = {
   name: 'paddle',
   get isTest() { return !CONFIG.paddleCheckout || CONFIG.paddleCheckout.env !== 'production'; },
   async mode() { return this.isTest ? 'test' : 'live'; },
-  async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular, discountId, plan, remind }) {
+  async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular, discountId, plan, remind, priceId }) {
     const C = CONFIG.paddleCheckout, pr0 = C && C.prices[currency];
     // plan 'once' (тест мышления, 30.11): разовая цена без подписки; её скидки колеса — свои (pr.once.wheel)
-    const pr = plan === 'once' ? pr0 && pr0.once && { price: pr0.once.price, discount: null } : pr0;
+    // priceId (тест «Возраст мозга», 01.12): цена плана передаётся прямо, скидок первого платежа у неё нет
+    const pr = priceId ? { price: priceId, discount: null } : plan === 'once' ? pr0 && pr0.once && { price: pr0.once.price, discount: null } : pr0;
     if (!pr || !pr.price) throw new Error('no paddle price for ' + currency);
     const done = new URL(returnUrl); done.searchParams.set('pay', 'check'); done.searchParams.set('order', orderId);
     let seenLoaded = false, codeFallback = false;
@@ -167,7 +169,7 @@ const paddleProvider = {
   async verify(orderId, tries = 15) {
     for (let i = 0; i < tries; i++) {
       try {
-        const r = await fetch(CONFIG.subFn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'order', orderRef: orderId }) }).then((x) => x.json());
+        const r = await fetch(fnUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'order', orderRef: orderId }) }).then((x) => x.json());
         if (r.paid) return true;
       } catch { /* повтор */ }
       await new Promise((res) => setTimeout(res, 2000));
@@ -179,6 +181,8 @@ const paddleProvider = {
 const providers = { test: testProvider, wayforpay: wayforpayProvider, paddle: paddleProvider };
 
 export const payment = providers[CONFIG.paymentProvider] || testProvider;
+// Тестовая оплата отдельно: предпросмотр теста «Возраст мозга» (CONFIG.brain.live = false) идёт через неё при любом основном провайдере
+export const testPayment = testProvider;
 
 export function newOrderId(sid) {
   return `st-${sid}-${Date.now().toString(36)}`;

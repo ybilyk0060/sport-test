@@ -131,7 +131,8 @@ export function send(name, props = {}) {
   const p = clean(props);
   // Тест «Как думает ваш ребёнок» шлёт события с префиксом mind_ (своя воронка в PostHog); в рекламные кабинеты они уходят
   // теми же стандартными событиями, что и у теста спорта (ViewContent, InitiateCheckout, AddPaymentInfo, Purchase)
-  const std = name.startsWith('mind_') ? name.slice(5) : name;
+  // brain_ — тест «Возраст мозга»: та же схема (ViewContent → CompleteRegistration → InitiateCheckout → AddPaymentInfo → Purchase)
+  const std = name.startsWith('mind_') ? name.slice(5) : name.startsWith('brain_') ? name.slice(6) : name;
   try {
     // TikTok: те же шаги, что и в Meta. ViewContent (начало анкеты) — событие, на которое учится реклама TikTok.
     if (ttOn && window.ttq && FUNNEL.has(std)) {

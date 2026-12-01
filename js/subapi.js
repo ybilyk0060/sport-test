@@ -2,8 +2,12 @@
 // Без сервера всё работает как раньше — на устройстве.
 import { CONFIG } from './config.js?v=e72c57b-mx4idzq1';
 
+// Адрес функции: общий CONFIG.subFn; тест «Возраст мозга» подставляет свой (useFn), чтобы выкладки функции детских тестов его не задевали
+let FN = CONFIG.subFn;
+export const useFn = (url) => { if (url) FN = url; };
+export const fnUrl = () => FN;
 const call = async (body) => {
-  const r = await fetch(CONFIG.subFn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status });
   return j;
