@@ -1,6 +1,6 @@
-import { STUDIO } from './engine/specs-studio.js?v=e72c57b-mx4idzq1';
-import { GREEN } from './green-boxes.js?v=e72c57b-mx4idzq1';
-import { GREEN_STUDIO } from './engine/green-studio.js?v=e72c57b-mx4idzq1';
+import { STUDIO } from './engine/specs-studio.js?v=c12910b-mx4rbyg2';
+import { GREEN } from './green-boxes.js?v=c12910b-mx4rbyg2';
+import { GREEN_STUDIO } from './engine/green-studio.js?v=c12910b-mx4rbyg2';
 // ЕДИНЫЕ НАСТРОЙКИ. Всё, что владелец может захотеть поменять без программиста, — здесь.
 
 export const CONFIG = {
@@ -47,6 +47,27 @@ export const CONFIG = {
     offerMinutes: 15,
   },
 
+  // --- Три плана подписки (Юрий 1.12): 1 / 4 / 12 недель вместо одной цены. Экран цены теста мышления и спорта.
+  // Каждый план продлевается на свой же срок по своей обычной цене (недельный остаётся недельным).
+  // Все числа на экране, в условиях у кнопки и на юр. страницах считаются отсюда (js/plans.js), руками в тексты не вписываются.
+  // Только USD и EUR (Юрий 1.12). Обычную цену не зачёркиваем, процент скидки не показываем.
+  plans: {
+    on: true,          // false — прежний экран с одной ценой подписки
+    default: 'w4',     // выбран по умолчанию
+    timer: false,      // таймер скидки (offerMinutes) на экране трёх планов. Код таймера не удалён
+    wheel: false,      // колесо цены на экране трёх планов. Код колеса не удалён
+    // Гарантия возврата показывается строкой над кнопкой, только если она есть в условиях продукта; срок — из условий:
+    // mind — legal-mind-*.html (раздел refund: «30-day money-back guarantee» на первый платёж); sport — в refund-*.html гарантии нет.
+    guaranteeDays: { mind: 30, sport: null },
+    // Напоминание о списании (сервер sport-test-sub, action 'remind'): за сколько дней. Недельный — только перед первым списанием по обычной цене.
+    remindDays: { w1: 2, w4: 3, w12: 3 },
+    list: [
+      { id: 'w1', weeks: 1, days: 7, USD: { first: 6.99, regular: 9.99 }, EUR: { first: 6.99, regular: 9.49 } },
+      { id: 'w4', weeks: 4, days: 28, USD: { first: 14.99, regular: 38.99 }, EUR: { first: 14.99, regular: 36.99 } },
+      { id: 'w12', weeks: 12, days: 84, USD: { first: 29.99, regular: 79.99 }, EUR: { first: 29.99, regular: 74.99 } },
+    ],
+  },
+
   // --- Оплата ---
   // 'test' — тестовая страница оплаты (pay-test.html), настоящих платежей нет.
   // Подключение провайдера: добавить модуль в js/payment.js и поменять это значение.
@@ -58,9 +79,12 @@ export const CONFIG = {
     USD: { price: 'pri_01m89zb9qgxwsrc8ebmstwn8ab', discount: 'dsc_01m89zg4rz4dytqem255h82dwa',
       wheel: { '13.99': 'dsc_01m8ksnn6zgamz40vkw0p3md85', '13.49': 'dsc_01m8ksmef4pzdgzbeefr1gzhq6', '12.99': 'dsc_01m8ksjehenx6yfr6jr2yczy47' },
       // once: разовая покупка теста мышления (30.11, A/B), продукт pro_01m8nxar1zdqzbadbbq46qqy3r, скидки колеса только для неё
+      // plans: три плана (созданы в Paddle 1.12 по «да» Юрия, продукт pro_01m89z9gtgwb1jw0m0t1sk9j9r). price — повторяющаяся цена с интервалом 1/4/12 недель, discount — скидка только на первый платёж.
+      plans: { w1: { price: 'pri_01m8rw8yx8nkzp69b0fkvn2e11', discount: 'dsc_01m8rwfv3f9k8gw7zv9sjjf8vf' }, w4: { price: 'pri_01m8rwa6dg0ag95t59z5a2qgnd', discount: 'dsc_01m8rwh55z7yhm1e7c4semr4sw' }, w12: { price: 'pri_01m8rwazq8sgqjgwfq6gnqqppm', discount: 'dsc_01m8rwj60a5vmzxpj8ddx9kgq4' } },
       once: { price: 'pri_01m8nxc8vyyrm42sse5n29t0cs', wheel: { '13.99': 'dsc_01m8nxh3yw9y35h0ajas79bwpk', '13.49': 'dsc_01m8nxgmbqvrc1x23r2q722yfe', '12.99': 'dsc_01m8nxfmahz79hca5bqrmw29ha' } } },
     EUR: { price: 'pri_01m89zcd0hrazzzyhcvvx8fkmf', discount: 'dsc_01m89zhfx3dfkpw276h236466h',
       wheel: { '13.99': 'dsc_01m8kss5q46j127x4vva9824cm', '13.49': 'dsc_01m8ksrcfccjrg0banfx9qc304', '12.99': 'dsc_01m8ksqbze0aa0jqmrazcvwvkk' },
+      plans: { w1: { price: 'pri_01m8rwby1ysvhyxvdbnz5jhhhk', discount: 'dsc_01m8rwkd81kp78ep1c8vz7bxzc' }, w4: { price: 'pri_01m8rwcf601871awcn89jf8vbb', discount: 'dsc_01m8rwm88z974tpncxthx2s37x' }, w12: { price: 'pri_01m8rwd0a2shz3c0t97enes7x3', discount: 'dsc_01m8rwmzmpftj4zpvj9mzt1ptq' } },
       once: { price: 'pri_01m8nxdq3tynf8qg2pz9cgy006', wheel: { '13.99': 'dsc_01m8nxjsncwv913112rbfnzw20', '13.49': 'dsc_01m8nxjh1gcq1wh5vxep4z77e4', '12.99': 'dsc_01m8nxhythbs82d8nbkcfgfq5z' } } },
   } },
   paymentProvider: 'paddle', // 'wayforpay' включать ТОЛЬКО с ключами своего мерчанта: демо test_merch_n1 списывает реальные деньги

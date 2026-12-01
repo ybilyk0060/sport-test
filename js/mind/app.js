@@ -4,15 +4,16 @@
 // Имя ребёнка никуда не отправляется: оно остаётся в localStorage и подставляется в текст на устройстве.
 // События аналитики идут с префиксом mind_ (воронка теста спорта не смешивается), см. analytics.js.
 
-import { CONFIG } from '../config.js?v=e72c57b-mx4idzq1';
-import { payment, newOrderId, loadPaddle } from '../payment.js?v=e72c57b-mx4idzq1';
-import { track as trackRaw, state as visitor } from '../store.js?v=e72c57b-mx4idzq1';
-import { initConsent, sendLead, screenView } from '../analytics.js?v=e72c57b-mx4idzq1';
-import * as subapi from '../subapi.js?v=e72c57b-mx4idzq1';
-import { UI } from './texts.js?v=e72c57b-mx4idzq1';
-import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=e72c57b-mx4idzq1';
-import { X } from './extra.js?v=e72c57b-mx4idzq1';
-import { B } from './beta.js?v=e72c57b-mx4idzq1';
+import { CONFIG } from '../config.js?v=c12910b-mx4rbyg2';
+import { payment, newOrderId, loadPaddle } from '../payment.js?v=c12910b-mx4rbyg2';
+import { track as trackRaw, state as visitor } from '../store.js?v=c12910b-mx4rbyg2';
+import { initConsent, sendLead, screenView } from '../analytics.js?v=c12910b-mx4rbyg2';
+import * as subapi from '../subapi.js?v=c12910b-mx4rbyg2';
+import { UI } from './texts.js?v=c12910b-mx4rbyg2';
+import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=c12910b-mx4rbyg2';
+import { X } from './extra.js?v=c12910b-mx4rbyg2';
+import { B } from './beta.js?v=c12910b-mx4rbyg2';
+import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=c12910b-mx4rbyg2';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -45,13 +46,16 @@ const LANG = pickLang();
 const T = UI[LANG];
 const XT = X[LANG];
 const BT = B[LANG];
-const loadData = () => (LANG === 'de' ? import('./data-de.js?v=e72c57b-mx4idzq1') : LANG === 'fr' ? import('./data-fr.js?v=e72c57b-mx4idzq1') : LANG === 'ru' ? import('./data-ru.js?v=e72c57b-mx4idzq1') : import('./data-en.js?v=e72c57b-mx4idzq1')).then((m) => m.default);
+const loadData = () => (LANG === 'de' ? import('./data-de.js?v=c12910b-mx4rbyg2') : LANG === 'fr' ? import('./data-fr.js?v=c12910b-mx4rbyg2') : LANG === 'ru' ? import('./data-ru.js?v=c12910b-mx4rbyg2') : import('./data-en.js?v=c12910b-mx4rbyg2')).then((m) => m.default);
 let D = null;
 
 // --- Валюта и цены: en → USD, de и fr → EUR. Проверка: ?cur=USD|EUR ---
 const AMERICAS = /-(CA|US)$/i.test(navigator.language || '') && (() => { try { return /^America\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch { return false; } })(); // fr-CA: французский текст, но доллары и без европейской галочки
 const CUR = Object.hasOwn(SUB.prices, params.get('cur') || '') && params.get('cur') !== 'UAH' ? params.get('cur') : (!AMERICAS && { de: 'EUR', fr: 'EUR' }[LANG]) || 'USD';
 const PRICE = SUB.prices[CUR];
+// Три плана 1/4/12 недель (1.12): цены, условия и кнопка из CONFIG.plans; таймер и колесо выключены флагами там же
+const PL = CONFIG.plans && CONFIG.plans.on ? CONFIG.plans : null;
+const planNow = () => (st.plan3 === 'once' && (ONCE || BETA) ? 'once' : pickId(PL, st.plan3));
 // Колесо цены: на живом сайте включается только когда в Paddle заведены скидки под каждую цену колеса (config: prices[CUR].wheel = { '12.99': 'dsc_…' })
 const WHEEL_IDS = (CONFIG.paddleCheckout && CONFIG.paddleCheckout.prices[CUR] && CONFIG.paddleCheckout.prices[CUR].wheel) || null;
 const OFFER_MIN = 15;
@@ -413,14 +417,27 @@ function spin() {
 }
 // Смена варианта перерисовывает экран, но оставляет человека у блока цены
 function pickVariant(v) { if ((st.variant || 'sub') === v) return; set({ variant: v }); resultBeta(); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ block: 'start' }); }
+// Экран цены с тремя планами (1.12): карточки 1/4/12 недель, разовая покупка отдельной карточкой, условия выбранного плана у кнопки
+const planOpts = (P) => ({ lang: LANG, cur: CUR, money, moneyDay: (n) => new Intl.NumberFormat(LOC, { style: 'currency', currency: CUR, minimumFractionDigits: 2 }).format(n), fmtDate, product: 'mind', cta: (m) => P.cta(m),
+  extra: ONCE || BETA ? { id: 'once', title: BT.pickOnce, price: money(PRICE.first), sub: BT.pickOnceD, terms: [BT.onceFine(money(PRICE.first))], cta: BT.onceCta(money(PRICE.first)) } : null });
+function priceCard3(pid, P) {
+  const p = pid === 'once' ? null : planById(PL, CUR, pid);
+  const inst = needWithdrawal() ? `<p class="fine consent-line">${esc(P.instant)}</p>` : '';
+  const rem = `<label class="remind small for-sub"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 <span data-el="plan-remind">${esc(remindLine(PL, p || planById(PL, CUR, PL.default), LANG))}</span></span></label>`;
+  return `<div class="price-card no-disc p3 pick-${pid === 'once' ? 'once' : 'sub'}" data-el="pc">
+      ${plansHtml(PL, { ...planOpts(P), selected: pid, extraBeforeBtn: inst + rem })}
+      <p class="trust small center">🔒 ${esc(P.trust.split(' · ').slice(1).join(' · '))}</p></div>`;
+}
 function resultBeta(note = '') {
   const r = st.result;
   set({ step: 'result' });
   // 30.11 решение Юрия: честный таймер 15 минут с первого показа результата. Пока идёт, первый месяц подписки по скидочной цене;
   // после него первый месяц по обычной цене, разовая не меняется. Время хранится, обновление страницы таймер не сбрасывает.
-  if (!st.offerUntil) set({ offerUntil: Date.now() + OFFER_MIN * 60000 });
-  const P = T.pay, on = WHEEL_ON, live = offerLive(), d = st.offerUntil;
-  const once = abPlan() === 'once';
+  if (!st.offerUntil && !(PL && !PL.timer)) set({ offerUntil: Date.now() + OFFER_MIN * 60000 });
+  const P = T.pay, on = WHEEL_ON && !(PL && !PL.wheel), live = !(PL && !PL.timer) && offerLive(), d = st.offerUntil;
+  if (PL && BETA && params.get('ab') === 'once' && !st.planQ) set({ plan3: 'once', planQ: 1 });
+  const pid = PL ? planNow() : null;
+  const once = PL ? pid === 'once' : abPlan() === 'once';
   const won = null;
   const first = PRICE.first, subFirst = live ? PRICE.first : PRICE.regular;
   const struck = once ? (won && won < PRICE.first ? PRICE.first : null) : PRICE.regular;
@@ -430,6 +447,16 @@ function resultBeta(note = '') {
   const plan = (xr.planAge || {})[ageR] || xr.plan;
   const card = D.cards.find((c) => c.scale === r.primary);
   const worries = (st.worries || []).filter((k) => BT.cover[k]);
+  const oldCard = () => `<div class="price-card no-disc pick-${once ? 'once' : 'sub'}" data-el="pc">
+      ${live ? `<div class="timer for-sub" data-el="offer-timer">${esc(BT.offerLeft(mmss(d - Date.now())))}</div>` : `<p class="small muted for-sub">${esc(BT.offerEnded)}</p>`}
+      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['sub', 'once'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${v === 'sub' && live ? `<s class="po-old">${esc(money(PRICE.regular))}</s>` : ''}${esc(money(v === 'sub' ? subFirst : first))}</b></label>`).join('')}</div>
+      <p class="fine consent-line for-once">${esc(BT.onceFine(money(first)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <p class="fine consent-line for-sub">${esc(P.fine(money(subFirst), money(PRICE.regular), SUB.periodDays))} ${esc(P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <button class="btn for-once" data-act="pay" data-plan="once">${esc(BT.onceCta(money(first)))}</button>
+      <button class="btn for-sub" data-act="pay" data-plan="sub">${esc(P.cta(money(subFirst)))}</button>
+      <label class="remind small for-sub"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 ${esc(BT.remindLine)}</span></label>
+      <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
+      <p class="trust small center">🔒 ${esc(P.trust.split(' · ').slice(1).join(' · '))}</p></div>`;
   const rateMsg = () => (st.rate ? `<p class="small rate-msg">${esc(st.rate >= 4 ? BT.rateHigh : BT.rateLow)}</p>` : '');
   screen(`${typeCard(r)}
     <p class="lead ph-no-capture">${esc(fill(xr.about))}</p>
@@ -439,16 +466,7 @@ function resultBeta(note = '') {
     <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
     <div class="unlock"><b class="unlock-h">🔓 ${esc(BT.insideTitle)}</b><div class="unlock-grid">${BT.inside.map((x, n) => `<div class="unlock-tile${n === BT.inside.length - 1 ? ' wide' : ''}"><i aria-hidden="true">${['💬', '📊', '🎯', '🚀', '🗓️'][n] || '✅'}</i><span>${esc(x)}</span></div>`).join('')}</div></div>
-    <div class="price-card no-disc pick-${once ? 'once' : 'sub'}" data-el="pc">
-      ${live ? `<div class="timer for-sub" data-el="offer-timer">${esc(BT.offerLeft(mmss(d - Date.now())))}</div>` : `<p class="small muted for-sub">${esc(BT.offerEnded)}</p>`}
-      <div class="plans" role="radiogroup">${(ONCE || BETA ? ['sub', 'once'] : ['sub']).map((v) => `<label class="plan-opt"><input type="radio" name="plan" value="${v}"${(v === 'once') === once ? ' checked' : ''}><span class="po-txt"><b>${esc(v === 'once' ? BT.pickOnce : BT.pickSub)}</b><small>${esc(v === 'once' ? BT.pickOnceD : BT.pickSubD(money(PRICE.regular), SUB.periodDays))}</small></span><b class="po-price">${v === 'sub' && live ? `<s class="po-old">${esc(money(PRICE.regular))}</s>` : ''}${esc(money(v === 'sub' ? subFirst : first))}</b></label>`).join('')}</div>
-      <p class="fine consent-line for-once">${esc(BT.onceFine(money(first)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
-      <p class="fine consent-line for-sub">${esc(P.fine(money(subFirst), money(PRICE.regular), SUB.periodDays))} ${esc(P.renew(money(PRICE.regular), SUB.periodDays, fmtDate(renewAt)))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
-      <button class="btn for-once" data-act="pay" data-plan="once">${esc(BT.onceCta(money(first)))}</button>
-      <button class="btn for-sub" data-act="pay" data-plan="sub">${esc(P.cta(money(subFirst)))}</button>
-      <label class="remind small for-sub"><input type="checkbox" data-el="remind"${st.remind === false ? '' : ' checked'}> <span>🔔 ${esc(BT.remindLine)}</span></label>
-      <p class="guarantee small">🛡️ ${esc(BT.guarantee)}</p>
-      <p class="trust small center">🔒 ${esc(P.trust.split(' · ').slice(1).join(' · '))}</p></div>
+    ${PL ? priceCard3(pid, P) : oldCard()}
     ${worries.length ? `<div class="cover"><b class="pv-title">${esc(BT.coverTitle(worries.length))}</b><ul class="points checks-list">${worries.map((k) => `<li><span><b>${esc(BT.worries[k])}.</b> ${esc(BT.cover[k])}.</span></li>`).join('')}</ul></div>` : ''}
     <ol class="plan weeks ph-no-capture"><li>${esc(plan[0])}</li>${plan.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ol>
     ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
@@ -470,6 +488,7 @@ function resultBeta(note = '') {
     toprice: () => { track('sticky_click'); const c = app.querySelector(st.wheel || !WHEEL_ON ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     pay: (btn) => {
       const once = btn.dataset.plan === 'once';
+      if (PL) return pay3(btn);
       // 30.11: поля email на экране цены нет, почту спрашивает окно Paddle (её же берёт сервер для письма и доступа)
       const email = '';
       if (!BETA) {
@@ -494,16 +513,17 @@ function resultBeta(note = '') {
     again: () => retake(),
   });
   const pcEl = app.querySelector('[data-el=pc]');
-  if (pcEl) pcEl.querySelectorAll('input[name=plan]').forEach((x) => x.addEventListener('change', () => { if (!x.checked) return; set({ planPick: x.value }); pcEl.classList.toggle('pick-once', x.value === 'once'); pcEl.classList.toggle('pick-sub', x.value === 'sub'); track('plan_pick', { plan: x.value }); }));
+  if (PL && pcEl) bindPlans(pcEl, PL, planOpts(P), (id) => { set({ plan3: id }); pcEl.classList.toggle('pick-once', id === 'once'); pcEl.classList.toggle('pick-sub', id !== 'once'); track('plan_pick', { plan: id }); });
+  else if (pcEl) pcEl.querySelectorAll('input[name=plan]').forEach((x) => x.addEventListener('change', () => { if (!x.checked) return; set({ planPick: x.value }); pcEl.classList.toggle('pick-once', x.value === 'once'); pcEl.classList.toggle('pick-sub', x.value === 'sub'); track('plan_pick', { plan: x.value }); }));
   const rmEl = app.querySelector('[data-el=remind]');
   if (rmEl) rmEl.addEventListener('change', () => { set({ remind: rmEl.checked }); track('remind_toggle', { on: rmEl.checked }); });
   const pc = app.querySelector('.price-card'), sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
   if (pc && !st.priceSeen && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, plan: once ? 'once' : 'sub' }); } } }, { threshold: 0.3 });
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: PL && !once ? planById(PL, CUR, pid).first : first, currency: CUR, plan: PL ? pid : once ? 'once' : 'sub' }); } } }, { threshold: 0.3 });
     io.observe(pc);
   }
-  if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: first, currency: CUR, plan: once ? 'once' : 'sub' }); set({ shown: true }); }
+  if (!st.shown) { track('result_shown'); track('paywall_shown', { amount: PL && !once ? planById(PL, CUR, pid).first : first, currency: CUR, plan: PL ? pid : once ? 'once' : 'sub' }); set({ shown: true }); }
   if (live) timer = setInterval(() => {
     const left = d - Date.now();
     const el = app.querySelector('[data-el=offer-timer]'); if (el) el.textContent = BT.offerLeft(mmss(left));
@@ -511,6 +531,27 @@ function resultBeta(note = '') {
     const el2 = app.querySelector('[data-el=sticky-timer]'); if (el2) el2.textContent = mmss(left);
     if (left <= 0) { clearInterval(timer); track('offer_timer_end'); if (st.step === 'result') resultBeta(); }
   }, 1000);
+}
+// Оплата выбранного плана: сумма и id Paddle только из конфига, план уходит с заказом (сервер берёт срок по нему)
+function pay3(btn) {
+  const id = btn.dataset.plan, once = id === 'once', p = once ? null : planById(PL, CUR, id);
+  if (!once && !p) return;
+  const amount = once ? PRICE.first : p.first, days = once ? 365 : p.days;
+  if (BETA) {
+    const now = Date.now();
+    set({ payPlan: id, sub: { status: 'active', startedAt: now, paidUntil: now + days * DAY, test: true, plan: id, ...(p ? { regular: p.regular, periodDays: p.days } : {}) } });
+    report(); toast(BT.testPaid); return;
+  }
+  if (btn.disabled) return;
+  btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000);
+  const orderId = newOrderId(visitor.sid);
+  const ids = once ? null : paddleIds(CONFIG.paddleCheckout, CUR, id);
+  set({ orderId, orderAt: Date.now(), payAmount: amount, payPlan: id, waiver: needWithdrawal() });
+  track('pay_click', { provider: payment.name, plan: id, amount, currency: CUR });
+  const ret = new URL(location.href); ret.search = ''; ret.hash = '';
+  const rm = app.querySelector('[data-el=remind]'); if (rm) set({ remind: rm.checked });
+  Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email: '', remind: once ? undefined : st.remind !== false, discount: !once, discountId: ids ? ids.discount : undefined, description: T.title, returnUrl: ret.toString(), product: 'mind', regular: once ? 0 : p.regular, plan: id }))
+    .catch(() => { track('pay_error', { provider: payment.name }); toast(T.pay.payError); });
 }
 function retake() {
   const keep = { offerUntil: st.offerUntil, sub: st.sub, subToken: st.subToken, email: st.email, orderId: st.orderId, payAmount: st.payAmount, done: st.done, doneFor: st.doneFor,
@@ -545,7 +586,7 @@ function restore() {
 function activateServer() {
   if (!subapi.subOn() || !st.orderId) return Promise.resolve(false); // email не обязателен: сервер берёт его из оплаты Paddle
   const r0 = st.result;
-  return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: st.payAmount ?? PRICE.first, regular: PRICE.regular, test: !!payment.isTest, lang: LANG,
+  return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: st.payAmount ?? PRICE.first, regular: (PL && planById(PL, CUR, st.payPlan) || PRICE).regular, ...(st.payPlan ? { plan: st.payPlan } : {}), test: !!payment.isTest, lang: LANG,
     quiz: { product: 'mind', ...(st.remind === false ? { remind: false } : {}), intro: st.intro, answers: st.answers, sliders: st.sliders, goal: st.goal, ...(st.waiver ? { waiver: true } : {}) },
     results: r0 ? { product: 'mind', primary: r0.primary, secondary: r0.secondary, percent: r0.percent } : { product: 'mind' } })
     .then((r) => { set({ subToken: r.token, ...(r.email ? { email: r.email } : {}), sub: { ...subapi.fromServer(r.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
@@ -553,8 +594,9 @@ function activateServer() {
 }
 function startSub(orderId) {
   const now = Date.now(), first = st.payAmount ?? firstPrice(), test = !!payment.isTest, once = st.payPlan === 'once';
-  set({ orderId, pending: null, subToken: null, sub: { status: 'active', startedAt: now, paidUntil: now + (once ? 365 : SUB.periodDays) * DAY, orderId, test, ...(once ? { plan: 'once' } : {}) }, shown: false });
-  track('paid', { provider: payment.name, amount: first, currency: CUR, plan: once ? 'once' : 'sub', test, order: orderId });
+  const p = PL && !once ? planById(PL, CUR, st.payPlan) : null; // три плана: срок и обычная цена по выбранному плану
+  set({ orderId, pending: null, subToken: null, sub: { status: 'active', startedAt: now, paidUntil: now + (once ? 365 : p ? p.days : SUB.periodDays) * DAY, orderId, test, ...(once ? { plan: 'once' } : p ? { plan: p.id, regular: p.regular, periodDays: p.days } : {}) }, shown: false });
+  track('paid', { provider: payment.name, amount: first, currency: CUR, plan: once ? 'once' : p ? p.id : 'sub', test, order: orderId });
   activateServer();
 }
 // Возврат с оплаты в браузер, где нет этого заказа (другой браузер, очищенное хранилище): доступ выдаёт сервер по email оплаты
@@ -579,7 +621,7 @@ const isOnce = () => !!(st.sub && st.sub.plan === 'once');
 function subLine() {
   const s = st.sub;
   if (isOnce()) return BT.onceAccess(fmtDate(s.paidUntil));
-  return s.status === 'active' ? T.sub.nextCharge(fmtDate(s.paidUntil), money(PRICE.regular)) : T.sub.cancelledUntil(fmtDate(s.paidUntil));
+  return s.status === 'active' ? T.sub.nextCharge(fmtDate(s.paidUntil), money(s.regular ?? PRICE.regular)) : T.sub.cancelledUntil(fmtDate(s.paidUntil));
 }
 function report() {
   if (!subActive()) return result_();
@@ -700,7 +742,7 @@ function manage(confirm = false) {
     return true;
   };
   screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button></div><h1 class="rtitle">${esc(S.manage)}</h1>
-    <div class="box">${row(S.status, sub.status === 'active' ? S.active : S.cancelledS)}${row(S.paidUntil, fmtDate(sub.paidUntil))}${sub.status === 'active' ? row(S.price, S.perPeriod(money(PRICE.regular), SUB.periodDays)) : ''}</div>
+    <div class="box">${row(S.status, sub.status === 'active' ? S.active : S.cancelledS)}${row(S.paidUntil, fmtDate(sub.paidUntil))}${sub.status === 'active' ? row(S.price, S.perPeriod(money(sub.regular ?? PRICE.regular), sub.periodDays ?? SUB.periodDays)) : ''}</div>
     <p class="small">${esc(subLine())}</p><div class="grow"></div>
     ${sub.status === 'active' ? (confirm ? `<p><b>${esc(S.cancelAsk)}</b></p><button class="btn" data-act="yes">${esc(S.cancelYes)}</button><button class="btn ghost" data-act="no">${esc(S.cancelNo)}</button>`
       : `<button class="btn line" data-act="cancel">${esc(S.cancel)}</button>`) : `<button class="btn" data-act="resume">${esc(S.resume)}</button>`}`, {

@@ -11,9 +11,9 @@
 //   2) подтверждение оплаты брать из серверного callback провайдера, а не из адреса возврата;
 //   3) поменять CONFIG.paymentProvider.
 
-import { CONFIG } from './config.js?v=e72c57b-mx4idzq1';
-import { track } from './store.js?v=e72c57b-mx4idzq1';
-import { adContext } from './analytics.js?v=e72c57b-mx4idzq1';
+import { CONFIG } from './config.js?v=c12910b-mx4rbyg2';
+import { track } from './store.js?v=c12910b-mx4rbyg2';
+import { adContext } from './analytics.js?v=c12910b-mx4rbyg2';
 
 const testProvider = {
   name: 'test',
@@ -124,7 +124,9 @@ const paddleProvider = {
   async startCheckout({ orderId, currency = 'USD', lang, email, discount, returnUrl, product, amount, regular, discountId, plan, remind }) {
     const C = CONFIG.paddleCheckout, pr0 = C && C.prices[currency];
     // plan 'once' (тест мышления, 30.11): разовая цена без подписки; её скидки колеса — свои (pr.once.wheel)
-    const pr = plan === 'once' ? pr0 && pr0.once && { price: pr0.once.price, discount: null } : pr0;
+    // plan 'w1' | 'w4' | 'w12' (три плана, 1.12): своя повторяющаяся цена и своя скидка первого платежа (pr0.plans)
+    const pp = pr0 && pr0.plans && pr0.plans[plan];
+    const pr = plan === 'once' ? pr0 && pr0.once && { price: pr0.once.price, discount: null } : pp ? (pp.price ? pp : null) : pr0;
     if (!pr || !pr.price) throw new Error('no paddle price for ' + currency);
     const done = new URL(returnUrl); done.searchParams.set('pay', 'check'); done.searchParams.set('order', orderId);
     let seenLoaded = false, codeFallback = false;

@@ -19,6 +19,13 @@ const ENV = Deno.env.get("PADDLE_ENV") || "sandbox";
 const PERIOD_DAYS = 30;
 // Разовая покупка теста мышления (30.11, A/B): цены без подписки. План определяется по цене в оплате Paddle, а не по данным из браузера.
 const ONCE_PRICES = ["pri_01m8nxc8vyyrm42sse5n29t0cs", "pri_01m8nxdq3tynf8qg2pz9cgy006"];
+// Три плана 1/4/12 недель (1.12): план и срок по id цены Paddle (USD и EUR), см. js/config.js paddleCheckout.prices[CUR].plans
+const PLAN_PRICES: Record<string, { plan: string; days: number }> = {
+  pri_01m8rw8yx8nkzp69b0fkvn2e11: { plan: "w1", days: 7 }, pri_01m8rwby1ysvhyxvdbnz5jhhhk: { plan: "w1", days: 7 },
+  pri_01m8rwa6dg0ag95t59z5a2qgnd: { plan: "w4", days: 28 }, pri_01m8rwcf601871awcn89jf8vbb: { plan: "w4", days: 28 },
+  pri_01m8rwazq8sgqjgwfq6gnqqppm: { plan: "w12", days: 84 }, pri_01m8rwd0a2shz3c0t97enes7x3: { plan: "w12", days: 84 },
+};
+const planOfPay = (d: Record<string, any>) => { for (const i of (Array.isArray(d.items) ? d.items : [])) { const p = PLAN_PRICES[String(i?.price?.id || i?.price_id || "")]; if (p) return p; } return null; };
 const isOncePay = (d: Record<string, any>) => !d.subscription_id && Array.isArray(d.items) && d.items.some((i: any) => ONCE_PRICES.includes(String(i?.price?.id || i?.price_id || "")));
 // Почта покупателя из Paddle (тест мышления не спрашивает email до оплаты): GET /customers/{id}, ключ PADDLE_API_KEY
 async function customerEmail(id: string): Promise<string> {
@@ -44,9 +51,11 @@ const PADDLE_KEY = Deno.env.get("PADDLE_API_KEY") || "";
 const PADDLE_API = ENV === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
 
 // Возврат денег или чарджбэк: доступ к платному закрывается сразу (решение Юрия 29.11), будущих списаний нет.
-async function revoke(txn: string, subId: string | null) {
+// kind: 'refund' | 'chargeback' — пишется в provider_payload заказа (возвраты и чарджбэки считаются отдельно, 1.12)
+async function revoke(txn: string, subId: string | null, kind = "refund") {
   const now = new Date().toISOString();
-  const { data: o } = await db.from("sport_test_orders").select("order_ref, provider_sub").eq("provider_txn", txn).maybeSingle();
+  const { data: o } = await db.from("sport_test_orders").select("order_ref, provider_sub, provider_payload").eq("provider_txn", txn).maybeSingle();
+  if (o) await db.from("sport_test_orders").update({ provider_payload: { ...(o.provider_payload || {}), revoked: kind, revoked_at: now } }).eq("order_ref", o.order_ref);
   const ps = subId || o?.provider_sub || null;
   const patch = { status: "cancelled", cancelled_at: now, paid_until: now };
   if (o) {
@@ -164,8 +173,8 @@ Deno.serve(async (req) => {
       const cur = String(d.currency_code || "");
       if (/^st-[A-Za-z0-9_-]{4,76}$/.test(orderRef)) {
         const { data: o } = await db.from("sport_test_orders").select("order_ref, status").eq("order_ref", orderRef).maybeSingle();
-        const once = isOncePay(d);
-        const row = { status: "paid", paid_at: new Date().toISOString(), amount: total ?? 0, currency: cur, mode: ENV, provider: "paddle", provider_txn: d.id, provider_sub: subId, provider_payload: { id: d.id, status: d.status, origin: d.origin, ...(once ? { once: true } : {}), ...(d.customer_id ? { customer: String(d.customer_id) } : {}) } };
+        const once = isOncePay(d), plan = planOfPay(d);
+        const row = { status: "paid", paid_at: new Date().toISOString(), amount: total ?? 0, currency: cur, mode: ENV, provider: "paddle", provider_txn: d.id, provider_sub: subId, provider_payload: { id: d.id, status: d.status, origin: d.origin, ...(once ? { once: true } : {}), ...(plan ? { plan: plan.plan } : {}), ...(d.customer_id ? { customer: String(d.customer_id) } : {}) } };
         if (o) await db.from("sport_test_orders").update(row).eq("order_ref", orderRef).neq("status", "paid").neq("status", "refunded"); // повтор вебхука не открывает доступ после возврата
         else await db.from("sport_test_orders").insert({ order_ref: orderRef, sid: orderRef.split("-")[1] || "", ...row });
         // Покупка в Meta (Conversions API): только на transaction.completed первой оплаты, один раз на заказ
@@ -173,7 +182,7 @@ Deno.serve(async (req) => {
           const { data: done } = await db.from("sport_test_orders").select("provider_payload").eq("order_ref", orderRef).maybeSingle();
           if (!done?.provider_payload?.capi) {
             const capi = await sendCapi(d, orderRef, total ?? 0, cur);
-            await db.from("sport_test_orders").update({ provider_payload: { id: d.id, status: d.status, origin: d.origin, ...(once ? { once: true } : {}), ...(d.customer_id ? { customer: String(d.customer_id) } : {}), capi, src: { utm_source: str(d.custom_data?.utm_source, 100), utm_campaign: str(d.custom_data?.utm_campaign, 200), utm_content: str(d.custom_data?.utm_content, 200), utm_term: str(d.custom_data?.utm_term, 200), country: str(d.custom_data?.country, 2), consent: str(d.custom_data?.consent, 12), keys: Object.keys(d.custom_data || {}).join(","), fbc: !!d.custom_data?.fbc, em: !!d.custom_data?.em } } }).eq("order_ref", orderRef);
+            await db.from("sport_test_orders").update({ provider_payload: { id: d.id, status: d.status, origin: d.origin, ...(once ? { once: true } : {}), ...(plan ? { plan: plan.plan } : {}), ...(d.customer_id ? { customer: String(d.customer_id) } : {}), capi, src: { utm_source: str(d.custom_data?.utm_source, 100), utm_campaign: str(d.custom_data?.utm_campaign, 200), utm_content: str(d.custom_data?.utm_content, 200), utm_term: str(d.custom_data?.utm_term, 200), country: str(d.custom_data?.country, 2), consent: str(d.custom_data?.consent, 12), keys: Object.keys(d.custom_data || {}).join(","), fbc: !!d.custom_data?.fbc, em: !!d.custom_data?.em } } }).eq("order_ref", orderRef);
           }
         }
         // Покупатель мог закрыть вкладку до возврата на сайт: подписку и письмо с условиями создаём сами (пока только тест мышления).
@@ -195,12 +204,12 @@ Deno.serve(async (req) => {
       }
       // Продление (не первая оплата): подписка по provider_sub продлевается на период
       if (subId && d.origin === "subscription_recurring") {
-        const until = d.billing_period?.ends_at || new Date(Date.now() + PERIOD_DAYS * 86400000).toISOString();
+        const until = d.billing_period?.ends_at || new Date(Date.now() + (planOfPay(d)?.days || PERIOD_DAYS) * 86400000).toISOString();
         await db.from("sport_test_subscriptions").update({ paid_until: until, status: "active" }).eq("provider_sub", subId);
       }
     } else if (type === "adjustment.created" || type === "adjustment.updated") {
       const fullRefund = d.action === "refund" && d.status === "approved" && d.type !== "partial";
-      if ((fullRefund || d.action === "chargeback") && d.transaction_id) await revoke(String(d.transaction_id), d.subscription_id ? String(d.subscription_id) : null);
+      if ((fullRefund || d.action === "chargeback") && d.transaction_id) await revoke(String(d.transaction_id), d.subscription_id ? String(d.subscription_id) : null, d.action === "chargeback" ? "chargeback" : "refund");
     } else if (type === "subscription.canceled") {
       await db.from("sport_test_subscriptions").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("provider_sub", d.id);
     } else if (type === "subscription.updated" || type === "subscription.created" || type === "subscription.activated") {

@@ -6,14 +6,16 @@
 //   основной сайт — те же экраны + аналитика и пиксели (js/analytics.js), настоящая оплата Paddle (js/payment.js);
 //                   после оплаты работает прежняя программа (js/app.js): проверка оплаты, подписка, отчёт, тренировки.
 // Не переносим из чужих воронок: счётчики «купили за час», выдуманные отзывы, колесо с заданным исходом.
-import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js?v=d182b1b-mx34snko';
-import { profile, refine } from './scoring.js?v=d182b1b-mx34snko';
-import { LIVE, LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js?v=d182b1b-mx34snko';
-import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js?v=d182b1b-mx34snko';
-import { funnelLanding } from './landing.js?v=d182b1b-mx34snko';
+import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js?v=c12910b-mx4rbyg2';
+import { profile, refine } from './scoring.js?v=c12910b-mx4rbyg2';
+import { LIVE, LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js?v=c12910b-mx4rbyg2';
+import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js?v=c12910b-mx4rbyg2';
+import { funnelLanding } from './landing.js?v=c12910b-mx4rbyg2';
+import { CONFIG as CFG } from '../config.js?v=c12910b-mx4rbyg2';
+import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=c12910b-mx4rbyg2';
 
 // Основной сайт: модули действующего теста (аналитика, состояние, оплата, тексты оплаты и юридические ссылки)
-const LV = LIVE ? await Promise.all([import('../store.js?v=d182b1b-mx34snko'), import('../analytics.js?v=d182b1b-mx34snko'), import('../payment.js?v=d182b1b-mx34snko'), import('../config.js?v=d182b1b-mx34snko'), import('../i18n/index.js?v=d182b1b-mx34snko')])
+const LV = LIVE ? await Promise.all([import('../store.js?v=c12910b-mx4rbyg2'), import('../analytics.js?v=c12910b-mx4rbyg2'), import('../payment.js?v=c12910b-mx4rbyg2'), import('../config.js?v=c12910b-mx4rbyg2'), import('../i18n/index.js?v=c12910b-mx4rbyg2')])
   .then(([store, analytics, pay, config, i18n]) => ({ store, analytics, pay, CONFIG: config.CONFIG, T: i18n.T })) : null;
 
 const app = document.getElementById('app');
@@ -31,6 +33,9 @@ const TXL = V3 ? { ...TX, ...TX.v3 } : TX; // первый экран
 // Юрий 30.11: «колесо убрать и без него» — цена без колеса; «пункт 3 давай» — результат открыт полностью (все 3 вида спорта с причинами),
 // цена ниже результата, таймер не на первом экране (короткая карточка цены после видов спорта, нижняя полоса — только когда её пролистали).
 if (V3) WHEEL_ON = false;
+// Три плана 1/4/12 недель (1.12): цены и условия из CONFIG.plans, таймер и колесо выключаются флагами там же
+const PL = CFG.plans && CFG.plans.on ? CFG.plans : null;
+if (PL && !PL.wheel) WHEEL_ON = false;
 document.documentElement.lang = LANG;
 document.body.classList.add('fv2'); // стили новой воронки (css/beta.css) — только под этим классом
 const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -199,7 +204,7 @@ function pay(btn, first) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(TX.emailBad); return; }
   if (!LIVE) {
     // Тестовая версия: оплаты нет, сразу показываем, что человек получит после неё
-    set({ email, paid: { at: Date.now(), price: first, test: true } }); track('pay_click_test', { amount: first });
+    set({ email, paid: { at: Date.now(), price: first, test: true, ...(PL ? { plan: btn.dataset.plan } : {}) } }); track('pay_click_test', { amount: first });
     plan(); toast(TX.testPaid);
     return;
   }
@@ -208,35 +213,48 @@ function pay(btn, first) {
   const { store, pay: P } = LV;
   const orderId = P.newOrderId(store.state.sid);
   // Цена с колеса списывается только через свою скидку Paddle; 14.99 — обычная скидка первого платежа; после таймера — полная цена
-  const wheelId = WHEEL_ON && discountOn() && st.wheel && st.wheel.price < PRICE.first && WHEEL_IDS ? WHEEL_IDS[st.wheel.price.toFixed(2)] : null;
-  const amount = wheelId ? st.wheel.price : discountOn() ? PRICE.first : PRICE.regular;
+  const pl = PL ? planById(PL, CUR, btn.dataset.plan) : null; // три плана: сумма и id Paddle только из конфига
+  const wheelId = !pl && WHEEL_ON && discountOn() && st.wheel && st.wheel.price < PRICE.first && WHEEL_IDS ? WHEEL_IDS[st.wheel.price.toFixed(2)] : null;
+  const amount = pl ? pl.first : wheelId ? st.wheel.price : discountOn() ? PRICE.first : PRICE.regular;
+  const ids = pl ? paddleIds(LV.CONFIG.paddleCheckout, CUR, pl.id) : null;
   // Для прежней программы после оплаты: анкета в её формате, результаты упражнений (если были), сумма; шаг 'funnel' — не её экран
-  store.setState({ quiz: liveQuiz(st.a), results: (st.moves && st.moves.raw) || null, email, orderId, orderAt: Date.now(), payAmount: amount, payCurrency: CUR, step: 'funnel',
+  store.setState({ quiz: liveQuiz(st.a), results: (st.moves && st.moves.raw) || null, email, orderId, orderAt: Date.now(), payAmount: amount, payCurrency: CUR, ...(pl ? { payPlan: pl.id } : {}), step: 'funnel',
     funnel: { a: st.a, mins: st.mins, when: st.when, worries: st.worries || [], lang: LANG } });
   set({ email, orderId });
-  track('pay_click', { provider: P.payment.name, amount, discount: amount < PRICE.regular, plan: 'sub', currency: CUR });
+  track('pay_click', pl ? { provider: P.payment.name, plan: pl.id, amount, currency: CUR } : { provider: P.payment.name, amount, discount: amount < PRICE.regular, plan: 'sub', currency: CUR });
   const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-  Promise.resolve(P.payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, discount: amount < PRICE.regular, discountId: wheelId || undefined, returnUrl: ret.toString() }))
+  Promise.resolve(P.payment.startCheckout(pl ? { orderId, amount, currency: CUR, lang: LANG, email, discount: true, discountId: ids ? ids.discount : undefined, returnUrl: ret.toString(), plan: pl.id, regular: pl.regular }
+    : { orderId, amount, currency: CUR, lang: LANG, email, discount: amount < PRICE.regular, discountId: wheelId || undefined, returnUrl: ret.toString() }))
     .catch(() => { track('pay_error', { provider: P.payment.name }); toast(LV.T.paywall.payError); });
 }
 
 // --- 5–6. Бесплатный предварительный профиль и экран цены «план на 30 дней» ---
 const bar = ([k, v]) => `<div class="mbar"><span>${QUAL[k].ic} ${esc(QUAL[k].name)}</span><div class="mtrack"><i style="width:${v}%"></i></div></div>`;
 const sportCard = (s, open, tag) => { const S = SPORTS[s.sport]; return `<div class="sport${open ? '' : ' locked'}"><span class="tag">${esc(tag)}</span><div class="sp-row"><span class="sp-art">${open ? SPORT_ART[s.sport] : '<span class="sp-lock" aria-hidden="true">🔒</span>'}</span><div class="sp-txt"><b>${esc(open ? S.name : '••••••••••')}</b>${open ? `<span class="small muted">${esc(S.ex)}</span>` : '<span class="small muted blur" aria-hidden="true">••••••••••••••••••</span>'}</div></div>${open ? `<p class="small"><b>${esc(TX.because)}</b> ${esc(s.reasons.map((r) => WHY[r]).filter(Boolean).join(', '))}.</p>` : ''}</div>`; };
+// Экран цены с тремя планами (1.12): карточки 1/4/12 недель, условия выбранного плана, email и галочка ЕС у кнопки. Гарантии в условиях спорта нет.
+const planOpts = (P) => ({ lang: LANG, cur: CUR, money, fmtDate, product: 'sport', cta: (m) => (LIVE ? P.cta(m) : TX.cta(m)) });
+function priceCard3(sel, P) {
+  const email = `<label class="email-field"><span class="small">${esc(TX.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(TX.emailPh)}"></label>`;
+  const wd = needWithdrawal() ? `<label class="check small"><input type="checkbox" data-el="withdrawal"><span>${esc(P.withdrawal)}${P.withdrawalLink ? ` <a href="${P.withdrawalLink.href}" target="_blank" rel="noopener">${esc(P.withdrawalLink.text)}</a>` : ''}</span></label>` : '';
+  const rem = `<p class="small muted">🔔 <span data-el="plan-remind">${esc(remindLine(PL, sel, LANG))}</span></p>`;
+  return `<div class="price-card no-disc p3" data-el="pc">${plansHtml(PL, { ...planOpts(P), selected: sel.id, extraBeforeBtn: rem + email + wd })}
+      <p class="trust small center">🔒 ${esc(LIVE ? P.trust : TX.trust)}</p></div>`;
+}
 function result() {
   if (st.paid) return plan();
   set({ step: 'result' });
-  const p = prof(), on = discountOn();
+  const p = prof(), on = !(PL && !PL.timer) && discountOn();
+  const sel = PL ? planById(PL, CUR, pickId(PL, st.plan3)) : null;
   const won = WHEEL_ON && on && st.wheel ? st.wheel.price : null;
-  const first = won || (on ? PRICE.first : PRICE.regular);
-  const struck = on ? PRICE.regular : null;
+  const first = sel ? sel.first : won || (on ? PRICE.first : PRICE.regular);
+  const struck = on && !PL ? PRICE.regular : null;
   const off = struck ? Math.round((1 - first / struck) * 100) : 0;
   const s = p.strongest, [s1, s2] = p.sports;
   const worries = (st.worries || []).filter((k) => COVER[k]);
   const weeks = TX.weeks(lc(SPORTS[s1.sport].name), lc(SPORTS[s2.sport].name));
   const rateMsg = () => (st.rate ? `<p class="small rate-msg">${esc(st.rate >= 4 ? TX.rateHigh : TX.rateLow)}</p>` : '');
   const P = LIVE ? LV.T.paywall : null;
-  const miniCard = `<div class="price-mini2" data-el="price-mini"><div><small>${esc(TX.stickyLabel)}</small><b>${esc(money(first))}</b>${struck ? ` <s>${esc(money(struck))}</s>` : ''}${on ? `<span class="tchip" data-el="offer-timer2">${esc(mmss(offerLeftMs()))}</span>` : ''}</div><button class="btn" data-act="tocard">${esc(TX.cta2)}</button></div>`;
+  const miniCard = `<div class="price-mini2" data-el="price-mini"><div><small>${esc(TX.stickyLabel)}</small><b data-el="plan-price">${esc(money(first))}</b>${struck ? ` <s>${esc(money(struck))}</s>` : ''}${on ? `<span class="tchip" data-el="offer-timer2">${esc(mmss(offerLeftMs()))}</span>` : ''}</div><button class="btn" data-act="tocard">${esc(TX.cta2)}</button></div>`;
   const sportsHtml = V3 ? p.sports.map((x, n) => sportCard(x, true, n ? `№ ${n + 1}` : TX.sportOpen)).join('') : `${sportCard(s1, true, TX.sportOpen)}${p.sports.slice(1).map((x) => sportCard(x, false, TX.sportLocked)).join('')}`;
   screen(`${betaBar()}<span class="badge${st.moves ? ' ok' : ''}">${esc(st.moves ? TX.badgeRefined : TX.badge)}</span><h1 class="rtitle">${esc(TX.resultTitle)}</h1>
     <div class="strong ph-no-capture"><small>${esc(TX.strongest)}</small><b>${QUAL[s].ic} ${esc(QUAL[s].name)}</b><span>${esc(QUAL[s].d)}</span></div>
@@ -255,7 +273,7 @@ function result() {
     <div class="now-later"><div><b>${esc(TX.nowTitle)}</b><ul>${TX.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="later"><b>${esc(TX.laterTitle)}</b><ul>${TX.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
     <div class="inside"><b class="pv-title">${esc(TX.insideTitle)}</b><ul class="points locked-list">${(V3 ? TX.inside.slice(1) : TX.inside).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${on && WHEEL_ON ? wheelHtml() : ''}
-    <div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(TX.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(TX.timer(mmss(offerLeftMs())))}</div>` : `<div class="timer over">${esc(TX.timerOver)}</div>`}
+    ${PL ? priceCard3(sel, P) : `<div class="price-card${struck ? '' : ' no-disc'}">${struck ? `<span class="disc">${esc(TX.discount(off))}</span>` : ''}${on ? `<div class="timer" data-el="offer-timer">${esc(TX.timer(mmss(offerLeftMs())))}</div>` : `<div class="timer over">${esc(TX.timerOver)}</div>`}
       <div class="pc-row"><div><b>${esc(TX.firstLabel)}</b></div><div class="pc-price">${struck ? `<s>${esc(money(struck))}</s>` : ''}<b>${esc(money(first))}</b></div></div>
       <p class="renew">${esc(TX.renew(money(PRICE.regular), fmtDate(Date.now() + PERIOD * DAY)))}</p>
       <label class="email-field"><span class="small">${esc(TX.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(TX.emailPh)}"></label>
@@ -264,18 +282,23 @@ function result() {
       ${V3 ? `<ul class="pay-facts">${TX.v3.facts(money(PRICE.regular)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${LIVE ? '' : `<p class="guarantee small">🛡️ ${esc(TX.guarantee)}</p>`}
       <p class="trust small center">🔒 ${esc(LIVE ? P.trust : TX.trust)}</p></div>
-    ${LIVE ? `<p class="fine">${esc(P.fine(money(first), money(PRICE.regular), PERIOD))}</p>` : ''}
+    ${LIVE ? `<p class="fine">${esc(P.fine(money(first), money(PRICE.regular), PERIOD))}</p>` : ''}`}
     <div class="faq"><b class="pv-title">${esc(TX.faqTitle)}</b>${TX.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <button class="btn" data-act="tocard">${esc(TX.cta2)}</button>
     <p class="small muted">${esc(TX.note)}</p>${legalLinks()}</div>
     <button class="link center" data-act="reset">${esc(TX.again)}</button>
-    <div class="sticky-pay" data-el="sticky"><span><b>${esc(TX.stickyLabel)} · ${esc(money(first))}</b>${on ? `<small data-el="sticky-timer">${esc(mmss(offerLeftMs()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(TX.stickyBtn)}</button></div>`, {
+    <div class="sticky-pay" data-el="sticky"><span><b>${esc(TX.stickyLabel)} · <span data-el="plan-price">${esc(money(first))}</span></b>${on ? `<small data-el="sticky-timer">${esc(mmss(offerLeftMs()))}</small>` : ''}</span><button class="btn" data-act="toprice">${esc(TX.stickyBtn)}</button></div>`, {
     reset, cam: runCamera,
     rate: (b) => { set({ rate: Number(b.dataset.n) }); track('rate', { n: st.rate }); b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); const m = app.querySelector('[data-el=ratemsg]'); if (m) m.innerHTML = rateMsg(); },
     spin: () => spin(),
     tocard: () => { track('cta2_click'); const c = app.querySelector('.price-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     toprice: () => { track('sticky_click'); const c = app.querySelector(st.wheel || !on || !WHEEL_ON ? '.price-card' : '[data-el=wheelbox]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-    pay: (btn) => pay(btn, first),
+    pay: (btn) => pay(btn, PL ? (planById(PL, CUR, btn.dataset.plan) || sel).first : first),
+  });
+  const pcEl = app.querySelector('[data-el=pc]');
+  if (PL && pcEl) bindPlans(pcEl, PL, planOpts(P), (id, pl) => {
+    set({ plan3: id }); track('plan_pick', { plan: id });
+    app.querySelectorAll('[data-el=plan-price]').forEach((x) => { x.textContent = money(pl.first); }); // короткая карточка и нижняя полоса — цена выбранного плана
   });
   const emailEl = app.querySelector('[data-el=email]');
   if (emailEl) emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
@@ -285,12 +308,12 @@ function result() {
   const stickyOn = () => { if (sticky) sticky.classList.toggle('on', pcBelow && miniPassed); };
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; pcBelow = !e.isIntersecting && e.boundingClientRect.top > 0; stickyOn(); }, { threshold: 0.05 }).observe(pc);
   if (V3 && mini && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; miniPassed = !e.isIntersecting && e.boundingClientRect.top < 0; stickyOn(); }, { threshold: 0 }).observe(mini);
-  const seen = () => { if (on) startOffer(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR }); } };
+  const seen = () => { if (on) startOffer(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, ...(sel ? { plan: sel.id } : {}) }); } };
   if ((pc || mini) && 'IntersectionObserver' in window) {
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); seen(); } }, { threshold: 0.3 });
     if (mini) io.observe(mini); if (pc) io.observe(pc);
   } else seen();
-  if (!st.shown) { track('result_shown', { mode: 'answers' }); track('paywall_shown', { amount: first, currency: CUR, regular: PRICE.regular }); set({ shown: true }); }
+  if (!st.shown) { track('result_shown', { mode: 'answers' }); track('paywall_shown', { amount: first, currency: CUR, regular: sel ? sel.regular : PRICE.regular, ...(sel ? { plan: sel.id } : {}) }); set({ shown: true }); }
   if (!st.moves) warmCamera(true);
   if (on) timer = setInterval(() => {
     if (!st.offerAt) return; // отсчёт ещё не начат (цену не видели) или стоит на паузе
@@ -326,7 +349,7 @@ function loadMods() {
   if (modsP) return modsP;
   let prev = null;
   if (!LIVE) { try { prev = localStorage.getItem('sporttest.lang'); } catch { /* нет */ } putLang(STAGE_LANG); }
-  modsP = Promise.all([import('../stage.js?v=d182b1b-mx34snko'), import('../scoring.js?v=d182b1b-mx34snko'), import('../store.js?v=d182b1b-mx34snko'), import('../pose.js?v=d182b1b-mx34snko')]);
+  modsP = Promise.all([import('../stage.js?v=c12910b-mx4rbyg2'), import('../scoring.js?v=c12910b-mx4rbyg2'), import('../store.js?v=c12910b-mx4rbyg2'), import('../pose.js?v=c12910b-mx4rbyg2')]);
   modsP.then(() => { if (!LIVE) putLang(prev); }, () => { if (!LIVE) putLang(prev); modsP = null; });
   return modsP;
 }

@@ -1,25 +1,26 @@
 // Главный файл: путь пользователя от первого экрана до полного отчёта.
 
-import { T } from './i18n/index.js?v=d182b1b-mx34snko';
-import { CONFIG } from './config.js?v=d182b1b-mx34snko';
-import { money, PRICE, CUR, fmtDate, } from './locale.js?v=d182b1b-mx34snko';
-import { LANG, LOCALES } from './i18n/index.js?v=d182b1b-mx34snko';
-import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=d182b1b-mx34snko';
-import { detectEnv } from './env.js?v=d182b1b-mx34snko';
-import { prefetchPose, preloadPose } from './pose.js?v=d182b1b-mx34snko';
-import { unlockAudio } from './audio.js?v=d182b1b-mx34snko';
-import { toast } from './toast.js?v=d182b1b-mx34snko';
-import { landingHtml, esc } from './landing-html.js?v=d182b1b-mx34snko';
-import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=d182b1b-mx34snko';
-import { payment, newOrderId, loadPaddle } from './payment.js?v=d182b1b-mx34snko';
-import { ART } from './art.js?v=d182b1b-mx34snko';
-import { initDebug } from './debug.js?v=d182b1b-mx34snko';
-import { initConsent, sendLead } from './analytics.js?v=d182b1b-mx34snko';
-import * as subapi from './subapi.js?v=d182b1b-mx34snko';
-import { drawShareCard } from './sharecard.js?v=d182b1b-mx34snko';
-import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=d182b1b-mx34snko';
-import * as FT_EN from './beta/texts-en.js?v=d182b1b-mx34snko';
-import * as FT_DE from './beta/texts-de.js?v=d182b1b-mx34snko';
+import { T } from './i18n/index.js?v=c12910b-mx4rbyg2';
+import { CONFIG } from './config.js?v=c12910b-mx4rbyg2';
+import { money, PRICE, CUR, fmtDate, } from './locale.js?v=c12910b-mx4rbyg2';
+import { LANG, LOCALES } from './i18n/index.js?v=c12910b-mx4rbyg2';
+import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=c12910b-mx4rbyg2';
+import { detectEnv } from './env.js?v=c12910b-mx4rbyg2';
+import { prefetchPose, preloadPose } from './pose.js?v=c12910b-mx4rbyg2';
+import { unlockAudio } from './audio.js?v=c12910b-mx4rbyg2';
+import { toast } from './toast.js?v=c12910b-mx4rbyg2';
+import { landingHtml, esc } from './landing-html.js?v=c12910b-mx4rbyg2';
+import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=c12910b-mx4rbyg2';
+import { payment, newOrderId, loadPaddle } from './payment.js?v=c12910b-mx4rbyg2';
+import { ART } from './art.js?v=c12910b-mx4rbyg2';
+import { initDebug } from './debug.js?v=c12910b-mx4rbyg2';
+import { initConsent, sendLead } from './analytics.js?v=c12910b-mx4rbyg2';
+import * as subapi from './subapi.js?v=c12910b-mx4rbyg2';
+import { planById } from './plans.js?v=c12910b-mx4rbyg2';
+import { drawShareCard } from './sharecard.js?v=c12910b-mx4rbyg2';
+import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=c12910b-mx4rbyg2';
+import * as FT_EN from './beta/texts-en.js?v=c12910b-mx4rbyg2';
+import * as FT_DE from './beta/texts-de.js?v=c12910b-mx4rbyg2';
 
 const env = detectEnv();
 const app = document.getElementById('app');
@@ -38,7 +39,7 @@ const DAY = 86400000;
 // не нужен. Грузим его после нажатия Start, пока родитель отвечает на вопросы (замер 28.11: первый экран 1,2–3,6 с).
 let stageMod = null, stageLoading = null;
 function loadStage() {
-  if (!stageLoading) stageLoading = import('./stage.js?v=d182b1b-mx34snko').then((m) => (stageMod = m)).catch((e) => { stageLoading = null; throw e; });
+  if (!stageLoading) stageLoading = import('./stage.js?v=c12910b-mx4rbyg2').then((m) => (stageMod = m)).catch((e) => { stageLoading = null; throw e; });
   return stageLoading;
 }
 // Запуск экрана камеры. Если код уже загружен — сразу, в том же нажатии (звук и камера на iPhone требуют жеста);
@@ -373,12 +374,14 @@ function result(note = '') {
 function subActive() { return !!(state.sub && Date.now() < state.sub.paidUntil); }
 function startSub(orderId) {
   const now = Date.now();
-  setState({ paid: true, paidAt: now, orderId, sub: { status: 'active', startedAt: now, paidUntil: now + SUB.periodDays * DAY, orderId, test: !!payment.isTest }, workouts: state.workouts || [] });
+  // Три плана (1.12): срок и обычная цена по плану, выбранному на экране цены новой воронки (state.payPlan)
+  const pl = CONFIG.plans && CONFIG.plans.on && state.payPlan ? planById(CONFIG.plans, state.payCurrency || CUR, state.payPlan) : null;
+  setState({ paid: true, paidAt: now, orderId, sub: { status: 'active', startedAt: now, paidUntil: now + (pl ? pl.days : SUB.periodDays) * DAY, orderId, test: !!payment.isTest, ...(pl ? { plan: pl.id, regular: pl.regular, periodDays: pl.days } : {}) }, workouts: state.workouts || [] });
   // Сумма и валюта — как при нажатии «Оплатить» (новая воронка: цена с колеса), иначе цена прежнего пейвола
   const amount = state.payAmount || firstPrice(), cur = state.payCurrency || CUR;
-  track('paid', { provider: payment.name, amount, currency: cur, plan: 'sub', test: !!payment.isTest, order: orderId });
+  track('paid', { provider: payment.name, amount, currency: cur, plan: pl ? pl.id : 'sub', test: !!payment.isTest, order: orderId });
   if (subapi.subOn() && state.email) {
-    subapi.activate({ orderRef: orderId, email: state.email, currency: cur, first: amount, regular: PRICE.regular, quiz: state.quiz, results: state.results, test: !!payment.isTest, lang: LANG })
+    subapi.activate({ orderRef: orderId, email: state.email, currency: cur, first: amount, regular: pl ? pl.regular : PRICE.regular, ...(pl ? { plan: pl.id } : {}), quiz: state.quiz, results: state.results, test: !!payment.isTest, lang: LANG })
       .then((r) => { setState({ subToken: r.token, sub: { ...subapi.fromServer(r.sub), orderId } }); track('sub_server', { ok: true }); })
       .catch(() => track('sub_server', { ok: false }));
   }
@@ -386,7 +389,7 @@ function startSub(orderId) {
 
 function subLine() {
   const S = T.sub, sub = state.sub;
-  return sub.status === 'active' ? S.nextCharge(fmtDate(sub.paidUntil), money(PRICE.regular)) : S.cancelledUntil(fmtDate(sub.paidUntil));
+  return sub.status === 'active' ? S.nextCharge(fmtDate(sub.paidUntil), money(sub.regular ?? PRICE.regular)) : S.cancelledUntil(fmtDate(sub.paidUntil));
 }
 
 // Наши приложения (CONFIG.appAccess). Без промокодов: вход в приложение по email оплаты, премиум открыт, пока подписка активна.
@@ -579,7 +582,7 @@ function manageSub(confirm = false) {
   track('manage_shown', { confirm: !!confirm });
   const row = (k, v) => `<div class="rowline"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
   screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button></div><h1 class="rtitle">${esc(S.manageTitle)}</h1>
-    <div class="box">${row(S.status, sub.status === 'active' ? S.statusActive : S.statusCancelled)}${row(S.started, fmtDate(sub.startedAt))}${row(S.paidUntil, fmtDate(sub.paidUntil))}${sub.status === 'active' ? row(S.price, S.perPeriod(money(PRICE.regular), SUB.periodDays)) : ''}</div>
+    <div class="box">${row(S.status, sub.status === 'active' ? S.statusActive : S.statusCancelled)}${row(S.started, fmtDate(sub.startedAt))}${row(S.paidUntil, fmtDate(sub.paidUntil))}${sub.status === 'active' ? row(S.price, S.perPeriod(money(sub.regular ?? PRICE.regular), sub.periodDays ?? SUB.periodDays)) : ''}</div>
     <p class="small">${esc(subLine())}</p>${sub.test ? `<p class="small" style="color:#b45309;font-weight:600">${esc(S.testNote)}</p>` : ''}
     <div class="grow"></div>
     ${sub.status === 'active' ? (confirm ? `<p><b>${esc(S.cancelAsk)}</b></p><button class="btn" data-act="cancel-yes">${esc(S.cancelYes)}</button><button class="btn ghost" data-act="cancel-no">${esc(S.cancelNo)}</button>`

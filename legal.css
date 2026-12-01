@@ -1,1 +1,5 @@
 .doc h2{font-size:19px;margin-top:12px}.doc ul,.doc ol{margin:0;padding-left:20px;display:grid;gap:6px}.doc p,.doc li{font-size:15px;line-height:1.5}.legal-nav{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}.legal-nav a{color:var(--muted)}.doc .req{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;gap:4px;font-size:15px}
+/* Три плана (1.12): таблица цен */
+.plans-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+.plans-table th, .plans-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line, #e5e5e5); vertical-align: top; }
+.plans-table th { font-size: 13px; color: var(--muted, #666); font-weight: 600; }

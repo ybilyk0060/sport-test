@@ -309,3 +309,8 @@ button.wlink { cursor: pointer; }
 .area-head b { display: flex; align-items: center; gap: 10px; }
 .area-art { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: none; background: #fdf3e1; }
 .unlock + .price-card { margin-top: 12px; }
+/* 1.12: три плана в цветах теста мышления */
+.price-card.p3 .plan3 input { accent-color: #5b3fd6; }
+.price-card.p3 .plan3.on { box-shadow: inset 0 0 0 2.5px #5b3fd6; background: #f6f3ff; }
+.price-card.p3 .p3-terms { background: #f4f3f8; }
+.price-card.p3.pick-once .for-sub { display: none; }
