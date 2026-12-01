@@ -599,7 +599,7 @@ function report() {
   screen(`<span class="badge">${esc(R.badge)}</span><div class="ph-no-capture rep-body">${typeCard(r)}
     <p class="lead">${esc(fill(x.about))}</p>
     ${XT.goalBox[st.goal] ? `<p class="box goal-box">${esc(XT.goalBox[st.goal])}</p>` : ''}
-    <div class="box daily-cta"><b>${esc(R.daily)}</b><span class="small muted">${esc(R.dailyLead)}</span><button class="btn" data-act="daily">${esc(R.dailyCta)}</button></div>
+    ${isOnce() ? '' : `<div class="box daily-cta"><b>${esc(R.daily)}</b><span class="small muted">${esc(R.dailyLead)}</span><button class="btn" data-act="daily">${esc(R.dailyCta)}</button></div>`}
     ${sec(R.scales, `<div class="areas">${r.order.map((k) => area(r, k)).join('')}</div>`)}
     ${sec(R.hooks, `<p>${esc(x.hooks)}</p>`)}
     ${sec(R.strengths, `<ul class="points">${x.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`)}
@@ -607,7 +607,7 @@ function report() {
     ${sec(R.say, `<div class="says">${((x.sayAge || {})[age] || x.say).map((s) => `<p>${esc(s)}</p>`).join('')}</div>`)}
     ${sec(R.acts(age), `${actList(x.ages[age])}${x2 ? `<p class="small muted">${esc(XT.alsoFrom(typeName(r.secondary)))}</p>${actList(x2.ages[age])}` : ''}`)}
     ${sec(XT.temperTitle, (() => { const n = temperNotes(); return n.length ? `<ul class="points">${n.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p>${esc(XT.temperNone)}</p>`; })())}
-    ${sec(R.plan, weekPlan(((x.planAge || {})[age] || x.plan)))}
+    ${isOnce() ? '' : sec(R.plan, weekPlan(((x.planAge || {})[age] || x.plan)))}
     ${x2 ? fold(`${ICON[r.secondary]} ${typeName(r.secondary)}`, `<p>${esc(fill(x2.about))}</p><ul class="points">${x2.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`) : ''}</div>
     <div class="box duo-cta"><b>${esc(R.duo)}</b><span class="small muted">${esc(R.duoLead)}</span><a class="btn line" href="duo.html">${esc(R.duoCta)}</a></div>
     ${CONFIG.appAccess === 'soon' ? `<p class="box small">${esc(R.appsSoon)}</p>` : ''}
@@ -644,7 +644,8 @@ function weekPlan(focus) {
 
 // --- Задание дня ---
 function daily(showDay = 0, quiet = false) {
-  if (!subActive() || !st.result) return route();
+  if (isOnce() && subActive() && st.result) { set({ step: 'report' }); return report(); }
+  if (!subActive() || !st.result) return route(); // 01.12: разовая покупка = только отчёт, без плана и заданий дня
   set({ step: 'daily' });
   // Отметки «сделано» относятся к одной подписке: у новой подписки отсчёт дней начинается заново
   if (Math.abs((st.doneFor || 0) - st.sub.startedAt) > DAY) set({ done: st.doneFor ? {} : st.done, doneFor: st.sub.startedAt });
