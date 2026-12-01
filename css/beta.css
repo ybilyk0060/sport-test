@@ -1,0 +1,143 @@
+/* Новая воронка (js/beta/app.js): на основном сайте и в тестовой версии /beta/. Все правила под классом .fv2 (его ставит воронка на body), чтобы не задевать прежнюю программу js/app.js. */
+body.is-beta::before { content: "TEST"; position: fixed; top: 6px; left: 6px; z-index: 50; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #e0457b; border-radius: 6px; padding: 4px 6px; opacity: .85; pointer-events: none; }
+.fv2 .beta-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #fff3c9; font-size: 13px; font-weight: 700; }
+.fv2 .beta-bar span { margin-right: auto; }
+.fv2 .beta-bar button { padding: 6px 10px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--line); }
+.fv2 .beta-bar button.sel { background: var(--accent); color: #fff; box-shadow: none; }
+.fv2 .info-scr { display: grid; gap: 12px; padding-top: 8vh; }
+.fv2 .info-ic { font-size: 56px; line-height: 1; }
+.fv2 .opts.multi .opt.sel::after { content: "✓"; float: right; color: var(--accent); font-weight: 800; }
+.fv2 .build { display: grid; gap: 16px; padding-top: 4vh; }
+.fv2 .progress.big { height: 12px; border-radius: 999px; background: #e0dcf5; overflow: hidden; }
+.fv2 .progress.big i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6a4df5, #19a37a); transition: width .8s ease; }
+.fv2 .bsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fv2 .bsteps li { opacity: .35; font-weight: 600; transition: opacity .4s; }
+.fv2 .bsteps li::before { content: "○ "; color: var(--muted); }
+.fv2 .bsteps li.on { opacity: 1; }
+.fv2 .bsteps li.on::before { content: "✓ "; color: var(--ok); }
+.fv2 .bq { display: grid; gap: 12px; animation: praise-in .4s ease both; }
+.fv2 .bq-t { font-size: 20px; line-height: 1.25; margin: 8px 0 0; }
+.fv2 .rate { background: var(--card); border-radius: 18px; padding: 16px; box-shadow: inset 0 0 0 1.5px var(--line); display: grid; gap: 10px; }
+.fv2 .rate-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.fv2 .rate-row button { min-height: 48px; border-radius: 14px; background: var(--bg); font-size: 18px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--line); }
+.fv2 .rate-row button.sel { background: var(--accent); color: #fff; box-shadow: none; }
+.fv2 .rate-ends { display: flex; justify-content: space-between; }
+.fv2 .rate-msg { margin: 0; font-weight: 600; }
+.fv2 .cover, .fv2 .inside, .fv2 .faq { display: grid; gap: 8px; }
+.fv2 .cover { background: #eefaf4; border-radius: 16px; padding: 14px; }
+.fv2 .cover li span { display: block; }
+.fv2 ol.plan.weeks .blur, .fv2 .locked-list .blur { filter: blur(5px); user-select: none; opacity: .75; }
+.fv2 .day1 { background: linear-gradient(135deg, #fff3c9, #ffe6f0); border-radius: 18px; padding: 16px; display: grid; gap: 8px; }
+.fv2 .day1 .tag { justify-self: start; background: #fff; }
+.fv2 .day1 b { font-size: 18px; }
+.fv2 .day1 p { margin: 0; }
+.fv2 .now-later { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fv2 .now-later > div { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: inset 0 0 0 1.5px var(--line); display: grid; gap: 6px; align-content: start; }
+.fv2 .now-later .later { background: #eefaf4; box-shadow: inset 0 0 0 1.5px #bfe8d6; }
+.fv2 .now-later ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.35; }
+.fv2 .locked-list li::before { content: "🔒"; }
+.fv2 .wheel-box { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: inset 0 0 0 1.5px var(--line); display: grid; gap: 10px; text-align: center; }
+.fv2 .wheel-box h2 { font-size: 21px; line-height: 1.2; margin: 0; }
+.fv2 .wheel-wrap { position: relative; width: 240px; height: 240px; margin: 8px auto 4px; }
+.fv2 .wheel { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 6px #fff, 0 0 0 8px var(--line), 0 10px 24px rgba(75, 47, 214, .18); transition: transform 4s cubic-bezier(.12, .7, .1, 1); }
+.fv2 .wheel span { position: absolute; left: 50%; top: 50%; color: #fff; font-weight: 800; font-size: 13px; white-space: nowrap; }
+.fv2 .wheel-pin { position: absolute; left: 50%; top: -12px; z-index: 2; width: 0; height: 0; margin-left: -11px; border: 11px solid transparent; border-top: 20px solid #1e1a3a; }
+.fv2 .wheel-won { margin: 0; font-size: 18px; }
+.fv2 .guarantee { margin: 0; line-height: 1.4; }
+.fv2 .faq .fold summary { font-size: 16px; padding: 12px 0; }
+.fv2 .faq .fold p { margin: 0; font-size: 15px; line-height: 1.45; }
+
+.fv2 .opts.emo .opt { display: flex; align-items: center; gap: 12px; }
+.fv2 .opts.emo .opt .em { font-style: normal; font-size: 26px; line-height: 1; flex: none; }
+.fv2 .opts.emo.two .opt { flex-direction: column; gap: 6px; }
+.fv2 .opts.emo.two .opt .em { font-size: 40px; }
+.fv2 .opts.pics { grid-template-columns: 1fr 1fr; }
+.fv2 .opts.pics .opt { padding: 0; overflow: hidden; display: grid; align-content: start; text-align: center; min-height: 0; }
+.fv2 .opts.pics .opt img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #fdf3e1; }
+.fv2 .opts.pics .opt span { padding: 8px 8px 10px; font-size: 13.5px; line-height: 1.25; }
+.fv2 .plans { display: grid; gap: 8px; }
+.fv2 .plan-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
+.fv2 .plan-opt.sel { box-shadow: inset 0 0 0 2.5px var(--accent); background: var(--accent-soft); }
+.fv2 .plan-opt span, .fv2 .plan-opt em { display: grid; gap: 2px; font-style: normal; }
+.fv2 .plan-opt em { text-align: right; flex: none; }
+.fv2 .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+.fv2 .sbtn { display: grid; justify-items: center; gap: 4px; padding: 12px 0; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 700; }
+.fv2 .sbtn i { font-style: normal; font-size: 30px; line-height: 1; }
+.fv2 .sbtn.sel, .fv2 .sbtn:active { box-shadow: inset 0 0 0 2.5px var(--accent); background: var(--accent-soft); }
+.fv2 .opts.pics .opt { padding: 14px 8px; justify-items: center; gap: 6px; }
+.fv2 .opts.pics .opt .em { font-size: 44px; }
+.fv2 .mbars { display: grid; gap: 10px; }
+.fv2 .mbar { display: grid; grid-template-columns: minmax(120px, 44%) 1fr; align-items: center; gap: 10px; font-size: 15px; }
+.fv2 .mbar span { font-weight: 600; }
+.fv2 .mtrack { height: 12px; border-radius: 12px; background: var(--line); overflow: hidden; }
+.fv2 .mtrack i { display: block; height: 100%; border-radius: 12px; background: linear-gradient(90deg, #ff7a1a, #ffb14d); }
+.fv2 .sports { display: grid; gap: 10px; }
+.fv2 .sport .tag { margin: 0; justify-self: start; }
+.fv2 .sport p { margin: 0; }
+.fv2 .sport.locked { background: #f7f2ea; }
+.fv2 .blur { filter: blur(5px); user-select: none; }
+.fv2 ol.plan { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.fv2 ol.plan li { background: var(--bg); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; font-size: 15px; }
+.fv2 .paywall li { display: flex; }
+.fv2 .paywall ol.plan li { display: grid; }
+.fv2 .paywall ol.plan li::before, .fv2 .now-later li::before { content: none; }
+.fv2 .now-later li { display: list-item; }
+.fv2 .paywall .locked-list li::before { content: "🔒"; color: inherit; }
+.fv2 .price-card { display: grid; gap: 10px; }
+.fv2 .pc-price { display: grid; text-align: right; }.fv2 .pc-price s { color: var(--muted); font-size: 14px; }.fv2 .pc-price b { font-size: 26px; }
+.fv2 .cam-box { background: #eef4ff; border-radius: 18px; padding: 16px; display: grid; gap: 10px; box-shadow: inset 0 0 0 1.5px #cfdcf7; }
+.fv2 .cam-box p { margin: 0; }
+.fv2 .sticky-pay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + var(--safe-b)); background: #fff; box-shadow: 0 -6px 20px rgba(29,27,47,.12); transform: translateY(110%); transition: transform .25s; }
+.fv2 .sticky-pay.on { transform: none; }
+.fv2 .sticky-pay span { display: grid; font-size: 15px; }
+.fv2 .sticky-pay small { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.fv2 .sticky-pay .btn { width: auto; min-height: 48px; padding: 10px 22px; }
+/* Таймер крупнее цены в нижней полосе (как в тесте мышления, Юрий 29.11) */
+.fv2 .sticky-pay { padding: 12px 16px calc(12px + var(--safe-b)); }
+.fv2 .sticky-pay span { font-size: 14px; color: var(--muted); line-height: 1.2; }
+.fv2 .sticky-pay span b { font-weight: 600; }
+.fv2 .sticky-pay small { order: -1; font-size: 26px; line-height: 1.1; }
+.fv2 .sticky-pay .btn { padding: 14px 26px; font-size: 19px; }
+/* Таймер в карточке цены тоже крупнее цены */
+.fv2 .price-card .timer { font-size: 18px; padding: 7px 14px; white-space: nowrap; }
+@media (max-width: 360px) { .fv2 .price-card .timer { white-space: normal; } }
+.fv2 .pc-price b { font-size: 22px; }
+.fv2 .praise { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 0; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, #fff3c9, #ffe6f0); font-size: 15px; line-height: 1.4; font-weight: 600; animation: praise-in .5s ease .25s both; }
+.fv2 .praise i { font-style: normal; font-size: 20px; line-height: 1.2; }
+@keyframes praise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.fv2 .wheel.tap { cursor: pointer; }
+.fv2 .wheel.tap:active { filter: brightness(.96); }
+.fv2 .badge.ok { background: #e9f6ef; color: #17603f; }
+.fv2 .cam-box ul.cam-what { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14.5px; }
+.fv2 .cam-box ul.cam-what li { display: flex; gap: 8px; }.fv2 .cam-box ul.cam-what li::before { content: "•"; color: var(--accent); font-weight: 800; }
+.fv2 .cam-box.done { background: #eefaf4; box-shadow: inset 0 0 0 1.5px #bfe8d6; }
+.fv2 .cam-box.done ul.cam-what li::before { content: "✓"; color: var(--ok); }
+.fv2 .cam-box .link { justify-self: start; padding: 4px 0; }
+/* Рисунки тестовой воронки (js/beta/art.js) */
+.fv2 .opts.pics .opt svg { display: block; width: 100%; height: auto; border-radius: 12px; }
+.fv2 .opts.pics .opt { padding: 8px 8px 10px; }
+.fv2 .info-art svg { width: min(100%, 300px); height: auto; display: block; }
+.fv2 .build-art svg { width: 180px; height: auto; display: block; margin: 0 auto; }
+.fv2 .sp-row { display: flex; gap: 12px; align-items: center; }
+.fv2 .sp-art { flex: none; width: 60px; height: 60px; display: grid; place-items: center; }
+.fv2 .sp-art svg { width: 60px; height: 60px; display: block; }
+.fv2 .sp-lock { width: 60px; height: 60px; border-radius: 50%; background: #ece4d6; display: grid; place-items: center; font-size: 24px; }
+.fv2 .sp-txt { display: grid; gap: 2px; }
+.fv2 .cam-art svg { width: 100%; max-width: 280px; height: auto; display: block; margin: 0 auto; }
+.fv2 .ex-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 8px; margin: 0; }
+.fv2 .ex-row figure { margin: 0; display: grid; gap: 4px; }
+.fv2 .ex-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 30%; border-radius: 12px; background: #fff; }
+.fv2 .ex-row figcaption { font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
+.fv2 .ex-row figure { min-width: 0; }.fv2 .ex-row figcaption { font-size: 12px; }
+/* Короткая карточка цены сразу под бесплатным профилем (Юрий 29.11) */
+.fv2 .price-mini2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
+.fv2 .price-mini2 > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.fv2 .price-mini2 small { width: 100%; color: var(--muted); font-weight: 700; font-size: 13px; }
+.fv2 .price-mini2 b { font-size: 22px; }
+.fv2 .price-mini2 s { color: var(--muted); font-size: 14px; }
+.fv2 .price-mini2 .tchip { font-weight: 800; font-size: 14px; color: #fff; background: var(--warn); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.fv2 .price-mini2 .btn { width: auto; min-height: 48px; padding: 10px 18px; font-size: 17px; flex: none; }
+/* Факты у кнопки оплаты (30.11) */
+.fv2 .pay-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; line-height: 1.35; }
+.fv2 .pay-facts li { display: flex; gap: 8px; }
+.fv2 .pay-facts li::before { content: "✓"; color: var(--ok); font-weight: 800; }

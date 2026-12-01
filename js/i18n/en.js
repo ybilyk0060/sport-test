@@ -8,7 +8,8 @@ export default {
 
   landing: {
     title: 'Which sport fits your kid?',
-    promise: 'A 3-minute test in front of your phone’s camera shows your child’s strengths and 3 sports to try.',
+    must: 'Take this 3-minute test together with your child.',
+    promise: 'AI assesses their body movement mechanics in each exercise and matches 3 sports to them.',
     cta: 'Start the test',
     videoBadge: 'Video never leaves your phone',
     points: ['7 quick questions', '4–5 short exercises, about 3 minutes', 'Video stays on your phone — nothing is uploaded'],
@@ -63,6 +64,8 @@ export default {
     allowHint: 'Tap “Allow” when your phone asks about the camera.',
     switch: 'Switch camera',
     frameTitle: 'Step back until your whole body is in view',
+    setupTitle: 'Set up the phone',
+    setupSteps: ['Lean the phone against a wall or a chair, screen facing the room', 'Your child steps back 2–3 steps', 'The test starts by itself once we see them head to toe'],
     frameHead: 'Head',
     frameFeet: 'Feet',
     frameOk: 'Great! Hold still',
@@ -93,6 +96,8 @@ export default {
     bendHold: 'Reach down and hold for 2 seconds',
     timeLeft: (s) => `${s} s`,
     done: 'Done!',
+    retryUnseen: 'I couldn’t see you well. Let’s do this one again — step back so I can see you head to toe.',
+    retryZero: 'I didn’t catch any reps. Watch the example and let’s try once more!',
     skipEx: 'Skip this move',
     lost: 'We can’t see your child — step back into view',
     slow: 'Video is processing slowly. Try brighter lighting',
@@ -234,7 +239,7 @@ export default {
     summary: {
       high: 'Confident movement profile: your child completed most tasks in full.',
       mid: 'Balanced profile: clear strengths and room to grow.',
-      low: 'Still developing: a great time to add more daily movement.',
+      low: 'A first snapshot from one home test: the report shows where your child can grow fastest and how.',
       none: 'Not enough data: most moves were skipped. Try the test again.',
     },
     strongestBest: 'Best result in the test',
@@ -276,6 +281,7 @@ export default {
       wall_french_press: (r, t, s) => `Wall push-offs: ${r} of ${t} in ${s} s`,
       pushups: (r, t, s) => `Push-ups: ${r} of ${t} in ${s} s`,
       timed: (name, r, s) => `${name}: ${r} in ${s} s`,
+      easyNote: '(easier version, from the knees)',
       skipped: (name) => `${name}: skipped`,
     },
     lockedTitle: 'In the full report',
@@ -339,6 +345,13 @@ export default {
     payError: 'Couldn’t open payment. Check your internet and try again.',
   },
 
+  // Новая воронка: оплатили до упражнений — отчёт и программа строятся по движениям, поэтому сначала упражнения
+  paidTest: {
+    title: 'Thank you! Your plan is unlocked',
+    lead: 'Your child’s report and training program are built from how they move. Call your child: 5 short exercises in front of the phone camera, about 3 minutes.',
+    btn: 'Call your child and start',
+    note: 'You need 6×6 ft (2×2 m) of space and the phone propped against a wall. Video never leaves your phone.',
+  },
   sub: {
     active: 'Subscription active',
     nextCharge: (date, price) => `Next charge on ${date}: ${price}`,

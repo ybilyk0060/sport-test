@@ -7,7 +7,8 @@ export default {
 
   landing: {
     title: 'Welche Sportart passt zu Ihrem Kind?',
-    promise: 'Ein 3-Minuten-Test vor der Handykamera zeigt die Stärken Ihres Kindes und 3 passende Sportarten.',
+    must: 'Machen Sie den 3-Minuten-Test gemeinsam mit Ihrem Kind.',
+    promise: 'Die KI bewertet die Bewegungsmechanik bei jeder Übung und wählt danach 3 passende Sportarten aus.',
     cta: 'Test starten',
     videoBadge: 'Das Video bleibt auf Ihrem Handy',
     points: ['7 kurze Fragen', '4–5 kurze Übungen, etwa 3 Minuten', 'Das Video bleibt auf Ihrem Handy und wird nicht hochgeladen'],
@@ -62,6 +63,8 @@ export default {
     allowHint: 'Tippen Sie auf „Erlauben“, wenn das Handy nach der Kamera fragt.',
     switch: 'Kamera wechseln',
     frameTitle: 'Zurückgehen, bis der ganze Körper im Bild ist',
+    setupTitle: 'Handy aufstellen',
+    setupSteps: ['Handy an eine Wand oder einen Stuhl lehnen, Bildschirm zum Raum', 'Ihr Kind geht 2–3 Schritte zurück', 'Der Test startet von selbst, sobald es von Kopf bis Fuß zu sehen ist'],
     frameHead: 'Kopf',
     frameFeet: 'Füße',
     frameOk: 'Super! Stillhalten',
@@ -92,6 +95,8 @@ export default {
     bendHold: 'Nach unten greifen und 2 Sekunden halten',
     timeLeft: (s) => `${s} s`,
     done: 'Geschafft!',
+    retryUnseen: 'Ich konnte dich nicht gut sehen. Wir machen das noch einmal – geh zurück, bis ich dich von Kopf bis Fuß sehe.',
+    retryZero: 'Ich habe keine Wiederholung gezählt. Schau dir das Beispiel an, wir versuchen es noch einmal!',
     skipEx: 'Übung überspringen',
     lost: 'Wir sehen Ihr Kind nicht — bitte zurück ins Bild',
     slow: 'Das Handy verarbeitet das Video langsam. Mehr Licht hilft',
@@ -233,7 +238,7 @@ export default {
     summary: {
       high: 'Sicheres Bewegungsprofil: Ihr Kind hat die meisten Aufgaben komplett geschafft.',
       mid: 'Ausgewogenes Profil: klare Stärken und Luft nach oben.',
-      low: 'Noch in Entwicklung: ein guter Moment für mehr tägliche Bewegung.',
+      low: 'Eine erste Momentaufnahme aus einem Test zu Hause: Der Bericht zeigt, wo Ihr Kind am schnellsten wachsen kann und wie.',
       none: 'Zu wenig Daten: Die meisten Übungen wurden übersprungen. Bitte den Test wiederholen.',
     },
     strongestBest: 'Bestes Ergebnis im Test',
@@ -275,6 +280,7 @@ export default {
       wall_french_press: (r, t, s) => `Von der Wand abdrücken: ${r} von ${t} in ${s} s`,
       pushups: (r, t, s) => `Liegestütze: ${r} von ${t} in ${s} s`,
       timed: (name, r, s) => `${name}: ${r} in ${s} s`,
+      easyNote: '(leichtere Variante, von den Knien)',
       skipped: (name) => `${name}: übersprungen`,
     },
     lockedTitle: 'Im vollständigen Bericht',
@@ -338,6 +344,13 @@ export default {
     payError: 'Die Zahlung konnte nicht geöffnet werden. Internet prüfen und erneut versuchen.',
   },
 
+  // Neuer Ablauf: vor den Übungen bezahlt — Bericht und Programm entstehen aus den Bewegungen, daher zuerst die Übungen
+  paidTest: {
+    title: 'Danke! Ihr Plan ist freigeschaltet',
+    lead: 'Bericht und Trainingsprogramm entstehen aus den Bewegungen Ihres Kindes. Holen Sie Ihr Kind dazu: 5 kurze Übungen vor der Handykamera, etwa 3 Minuten.',
+    btn: 'Kind holen und starten',
+    note: 'Sie brauchen 2 × 2 m Platz und das Handy an eine Wand gelehnt. Das Video bleibt auf Ihrem Handy.',
+  },
   sub: {
     active: 'Abo aktiv',
     nextCharge: (date, price) => `Nächste Abbuchung am ${date}: ${price}`,

@@ -1,4 +1,4 @@
-// Сгенерировано tools/fetch-voice.mjs из манифеста Студії вправ (2026-11-26T11:48:47.782Z). Голос Achird, языки en/de/uk. Не править руками.
+// Сгенерировано tools/fetch-voice.mjs из манифеста Студії вправ (2026-11-28T12:11:03.528Z). Голос Achird, языки en/de/uk. Не править руками.
 export const VOICE_FILES = {
  "en": {
   "ui_raise_hand": "en/ui_raise_hand.m4a",
@@ -295,6 +295,9 @@ export const VOICE_FILES = {
   "bend_howto": "en/custom/bend_howto.wav",
   "bend_knees_straight": "en/custom/bend_knees_straight.wav",
   "good_morning_full_howto": "en/custom/good_morning_full_howto.m4a",
+  "retry_unseen": "en/custom/retry_unseen.wav",
+  "retry_zero": "en/custom/retry_zero.wav",
+  "setup_phone": "en/custom/setup_phone.wav",
   "shoulder_taps_front_howto": "en/custom/shoulder_taps_front_howto.m4a",
   "shoulder_taps_head_howto": "en/custom/shoulder_taps_head_howto.wav",
   "side_jumps_again": "en/custom/side_jumps_again.wav",
@@ -600,6 +603,9 @@ export const VOICE_FILES = {
   "bend_howto": "de/custom/bend_howto.wav",
   "bend_knees_straight": "de/custom/bend_knees_straight.wav",
   "good_morning_full_howto": "de/custom/good_morning_full_howto.m4a",
+  "retry_unseen": "de/custom/retry_unseen.wav",
+  "retry_zero": "de/custom/retry_zero.wav",
+  "setup_phone": "de/custom/setup_phone.wav",
   "shoulder_taps_front_howto": "de/custom/shoulder_taps_front_howto.m4a",
   "shoulder_taps_head_howto": "de/custom/shoulder_taps_head_howto.wav",
   "side_jumps_again": "de/custom/side_jumps_again.wav",
@@ -905,6 +911,9 @@ export const VOICE_FILES = {
   "bend_howto": "uk/custom/bend_howto.wav",
   "bend_knees_straight": "uk/custom/bend_knees_straight.wav",
   "good_morning_full_howto": "uk/custom/good_morning_full_howto.m4a",
+  "retry_unseen": "uk/custom/retry_unseen.wav",
+  "retry_zero": "uk/custom/retry_zero.wav",
+  "setup_phone": "uk/custom/setup_phone.wav",
   "shoulder_taps_front_howto": "uk/custom/shoulder_taps_front_howto.m4a",
   "shoulder_taps_head_howto": "uk/custom/shoulder_taps_head_howto.wav",
   "side_jumps_again": "uk/custom/side_jumps_again.wav",

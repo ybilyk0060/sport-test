@@ -1,27 +1,29 @@
 // Главный файл: путь пользователя от первого экрана до полного отчёта.
 
-import { T } from './i18n/index.js?v=e72c57b-mx4idzq1';
-import { CONFIG } from './config.js?v=e72c57b-mx4idzq1';
-import { money, PRICE, CUR, fmtDate, } from './locale.js?v=e72c57b-mx4idzq1';
-import { LANG, LOCALES } from './i18n/index.js?v=e72c57b-mx4idzq1';
-import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=e72c57b-mx4idzq1';
-import { detectEnv } from './env.js?v=e72c57b-mx4idzq1';
-import { prefetchPose, preloadPose } from './pose.js?v=e72c57b-mx4idzq1';
-import { unlockAudio } from './audio.js?v=e72c57b-mx4idzq1';
-import { startStage, startFallback, toast, prefetchVideos } from './stage.js?v=e72c57b-mx4idzq1';
-import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=e72c57b-mx4idzq1';
-import { payment, newOrderId, loadPaddle } from './payment.js?v=e72c57b-mx4idzq1';
-import { ART } from './art.js?v=e72c57b-mx4idzq1';
-import { initDebug } from './debug.js?v=e72c57b-mx4idzq1';
-import { initConsent, sendLead } from './analytics.js?v=e72c57b-mx4idzq1';
-import * as subapi from './subapi.js?v=e72c57b-mx4idzq1';
-import { drawShareCard } from './sharecard.js?v=e72c57b-mx4idzq1';
-import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=e72c57b-mx4idzq1';
+import { T } from './i18n/index.js?v=d182b1b-mx34snko';
+import { CONFIG } from './config.js?v=d182b1b-mx34snko';
+import { money, PRICE, CUR, fmtDate, } from './locale.js?v=d182b1b-mx34snko';
+import { LANG, LOCALES } from './i18n/index.js?v=d182b1b-mx34snko';
+import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=d182b1b-mx34snko';
+import { detectEnv } from './env.js?v=d182b1b-mx34snko';
+import { prefetchPose, preloadPose } from './pose.js?v=d182b1b-mx34snko';
+import { unlockAudio } from './audio.js?v=d182b1b-mx34snko';
+import { toast } from './toast.js?v=d182b1b-mx34snko';
+import { landingHtml, esc } from './landing-html.js?v=d182b1b-mx34snko';
+import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=d182b1b-mx34snko';
+import { payment, newOrderId, loadPaddle } from './payment.js?v=d182b1b-mx34snko';
+import { ART } from './art.js?v=d182b1b-mx34snko';
+import { initDebug } from './debug.js?v=d182b1b-mx34snko';
+import { initConsent, sendLead } from './analytics.js?v=d182b1b-mx34snko';
+import * as subapi from './subapi.js?v=d182b1b-mx34snko';
+import { drawShareCard } from './sharecard.js?v=d182b1b-mx34snko';
+import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=d182b1b-mx34snko';
+import * as FT_EN from './beta/texts-en.js?v=d182b1b-mx34snko';
+import * as FT_DE from './beta/texts-de.js?v=d182b1b-mx34snko';
 
 const env = detectEnv();
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const paywallMode = ['teaser', 'hard'].includes(params.get('paywall')) ? params.get('paywall') : CONFIG.paywallMode;
 // Рост и вес убраны (аудит 27.11: шаг терял 27% начавших). Без них — как при «Пропустить»: поправки на телосложение нет.
 const QUIZ = ['age', 'sex', 'now', 'likes', 'temper', 'goal', 'screen'];
@@ -31,6 +33,22 @@ const privacyUrl = LANG === 'uk' ? 'privacy.html' : `privacy-${LANG}.html`;
 const LEGAL = { uk: ['oferta.html', 'povernennya.html', 'kontakty.html', 'ciny.html'], en: ['terms-en.html', 'refund-en.html', 'contact-en.html', 'pricing-en.html'], de: ['agb-de.html', 'refund-de.html', 'impressum-de.html', 'pricing-de.html'] }[LANG] || ['terms-en.html', 'refund-en.html', 'contact-en.html', 'pricing-en.html'];
 const legalLinks = () => `<nav class="legal-links"><a href="${LEGAL[3]}">${esc(T.common.pricing)}</a><a href="${LEGAL[0]}">${esc(T.common.offer)}</a><a href="${LEGAL[1]}">${esc(T.common.refund)}</a><a href="${privacyUrl}">${esc(T.common.privacy)}</a><a href="${LEGAL[2]}">${esc(T.common.contacts)}</a></nav>`;
 const DAY = 86400000;
+
+// Код камеры и упражнений (stage.js и всё, что он тянет: движок, спеки, камера — около трети программы) на первом экране
+// не нужен. Грузим его после нажатия Start, пока родитель отвечает на вопросы (замер 28.11: первый экран 1,2–3,6 с).
+let stageMod = null, stageLoading = null;
+function loadStage() {
+  if (!stageLoading) stageLoading = import('./stage.js?v=d182b1b-mx34snko').then((m) => (stageMod = m)).catch((e) => { stageLoading = null; throw e; });
+  return stageLoading;
+}
+// Запуск экрана камеры. Если код уже загружен — сразу, в том же нажатии (звук и камера на iPhone требуют жеста);
+// если ещё нет (слабая сеть) — звук разблокируем сейчас, экран откроется, как только код догрузится.
+function runStage(opts, onFail) {
+  if (stageMod) return stageMod.startStage(opts);
+  unlockAudio();
+  app.innerHTML = '<section class="screen"><div class="center" style="padding:48px 0"><div class="spinner"></div></div></section>';
+  loadStage().then((m) => m.startStage(opts)).catch(() => { toast(T.common.retry || '…'); onFail(); });
+}
 
 document.title = T.meta.title;
 document.documentElement.lang = T.meta.lang;
@@ -49,13 +67,8 @@ const cleanUrl = () => { try { history.replaceState(null, '', location.pathname 
 // ---------- 1. Первый экран ----------
 function landing() {
   setState({ step: 'landing' });
-  // Выбор языка вверху: внизу его закрывала панель Safari (прогон 26.11)
-  const langs = Object.keys(LOCALES).length > 1 ? `<div class="langs top">${Object.entries({ en: 'English', de: 'Deutsch', uk: 'Українська' }).filter(([k]) => LOCALES[k] && (k === LANG || !(CONFIG.linkOnlyLanguages || []).includes(k))).map(([k, v]) => `<a href="?lang=${k}" class="${k === LANG ? 'on' : ''}">${v}</a>`).join('')}</div>` : '';
-  screen(`${langs}${LANG === 'en' ? `<div class="hero hero-vid"><div class="hero-vwrap"><video class="hero-video" src="assets/landing/hero-moves.mp4" poster="assets/landing/hero-moves.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><span class="hv-badge">🔒 ${esc(T.landing.videoBadge)}</span></div><div class="hv-text"><h1>${esc(T.landing.title)}</h1><p class="promise">${esc(T.landing.promise)}</p></div></div>` : `<div class="hero"><div class="hero-art">${ART.hero}</div><h1>${esc(T.landing.title)}</h1><p class="promise">${esc(T.landing.promise)}</p></div>`}
-    <!-- Кнопка сразу под обещанием (реклама 27.11: в окне Facebook её закрывал баннер cookie, на iPhone SE она была ниже края) -->
-    <button class="btn" data-act="start">${esc(T.landing.cta)}</button>
-    <ul class="points">${T.landing.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="trust-box"><span class="tb-ic" aria-hidden="true">🏅</span><span>${esc(T.landing.trustShort)}</span></div><div class="grow"></div>
-    <p class="small muted center land-note">${esc(T.landing.note)} ${esc(T.result.shortNote)}</p><p class="small muted center land-note">${esc(T.landing.trustNote)}</p>
+  // Разметка общая с вшитым в index.html первым экраном (js/landing-html.js)
+  screen(`${landingHtml({ T, lang: LANG, langs: Object.keys(LOCALES), linkOnly: CONFIG.linkOnlyLanguages || [], heroArt: ART.hero })}
     ${subapi.subOn() ? `<button class="link center" data-act="restore">${esc(T.paywall.restore)}</button>` : ''}
     ${legalLinks()}`, {
     restore: async () => {
@@ -64,7 +77,7 @@ function landing() {
       try { await subapi.restore(email, LANG); } catch { /* ответ одинаковый */ }
       track('sub_restore_asked'); toast(T.paywall.restoreSent);
     },
-    start: () => { unlockAudio(); track('quiz_start', { lang: LANG }); prefetchPose(); quiz(0); },
+    start: () => { unlockAudio(); track('quiz_start', { lang: LANG }); prefetchPose(); quiz(0); loadStage().catch(() => {}); },
   });
 }
 
@@ -143,7 +156,7 @@ function bodyStep(i, q) {
 function prep() {
   setState({ step: 'prep' });
   prefetchPose();
-  prefetchVideos();
+  loadStage().then((m) => m.prefetchVideos()).catch(() => {});
   const P = T.prep;
   screen(`<div class="qhead"><button class="back" data-act="back" aria-label="${esc(T.common.back)}">←</button><div class="progress"><i style="width:100%"></i></div></div><h1 class="qtitle">${esc(P.title)}</h1>
     <!-- Демо (реклама 28.11: 15 из 22 ушли с этого экрана, ничего не нажав): 5 секунд, как камера считает движения -->
@@ -164,7 +177,7 @@ function prep() {
       try { await subapi.sendLink(email, exportHandoff(), LANG); track('link_requested'); app.querySelector('[data-el=later]').innerHTML = `<p class="tip">${esc(P.laterSent)}</p>`; }
       catch { btn.disabled = false; toast(P.laterFail); }
     },
-    cam: () => { app.onclick = null; startStage({ done: testDone, exit: prep }); },
+    cam: () => { app.onclick = null; runStage({ done: testDone, exit: prep }, prep); },
     back: () => quiz(QUIZ.length - 1),
   });
   track('prep_shown');
@@ -196,7 +209,8 @@ const qRowLocked = (q) => `<div class="qrow" aria-hidden="true"><div class="top"
 function factLines(results) {
   const F = T.result.facts;
   // На время (target 999): «21 за 20 с», без «из 999» (прогон 26.11)
-  return results.map((r) => (r.skipped ? F.skipped(T.ex[r.key].name) : r.target >= 999 ? F.timed(T.ex[r.key].name, r.done, Math.round(r.capSec || r.elapsedSec)) : F[r.key](r.done, r.target, Math.round(r.elapsedSec))));
+  // easy — облегчённый вариант (касания плеч с колен, 29.11): результат засчитан, в отчёте пометка
+  return results.map((r) => (r.skipped ? F.skipped(T.ex[r.key].name) : r.target >= 999 ? F.timed(T.ex[r.key].name, r.done, Math.round(r.capSec || r.elapsedSec)) : F[r.key](r.done, r.target, Math.round(r.elapsedSec))) + (r.easy && !r.skipped && F.easyNote ? ` ${F.easyNote}` : ''));
 }
 
 // Согласие на немедленный доступ (право отказа) — только ЕС/UK (аудит 25.11): по часовому поясу или немецкой версии
@@ -360,9 +374,11 @@ function subActive() { return !!(state.sub && Date.now() < state.sub.paidUntil);
 function startSub(orderId) {
   const now = Date.now();
   setState({ paid: true, paidAt: now, orderId, sub: { status: 'active', startedAt: now, paidUntil: now + SUB.periodDays * DAY, orderId, test: !!payment.isTest }, workouts: state.workouts || [] });
-  track('paid', { provider: payment.name, amount: firstPrice(), currency: CUR, plan: 'sub', test: !!payment.isTest, order: orderId });
+  // Сумма и валюта — как при нажатии «Оплатить» (новая воронка: цена с колеса), иначе цена прежнего пейвола
+  const amount = state.payAmount || firstPrice(), cur = state.payCurrency || CUR;
+  track('paid', { provider: payment.name, amount, currency: cur, plan: 'sub', test: !!payment.isTest, order: orderId });
   if (subapi.subOn() && state.email) {
-    subapi.activate({ orderRef: orderId, email: state.email, currency: CUR, first: firstPrice(), regular: PRICE.regular, quiz: state.quiz, results: state.results, test: !!payment.isTest, lang: LANG })
+    subapi.activate({ orderRef: orderId, email: state.email, currency: cur, first: amount, regular: PRICE.regular, quiz: state.quiz, results: state.results, test: !!payment.isTest, lang: LANG })
       .then((r) => { setState({ subToken: r.token, sub: { ...subapi.fromServer(r.sub), orderId } }); track('sub_server', { ok: true }); })
       .catch(() => track('sub_server', { ok: false }));
   }
@@ -463,6 +479,7 @@ function fullReport(justPaid = false) {
     <section class="sports-open"><h2 class="sec-title">${esc(P.sportsTitle)}</h2>
       ${sports.map((x, i) => `<div class="sport-row"><span class="n">${i + 1}</span><div><b>${esc(P.sports[x.sport].name)}</b><span class="small muted">${esc(P.sports[x.sport].ex)}</span><span class="conf c-${x.confidence}">${esc(P.confidence[x.confidence])}</span><span class="small">${x.reasons.slice(0, 2).map((r) => esc(P.reasons[r] || r)).join(' · ')}</span></div></div>`).join('')}
       <p class="small muted">${esc(P.sportsNote)}</p>${tip ? `<p class="tip">${esc(P[tip])}</p>` : ''}</section>
+    ${funnelPlan(profile, sports)}
     ${appsBlock()}
     ${pb.card}
     ${growthBlock(profile)}
@@ -496,6 +513,39 @@ function fullReport(justPaid = false) {
   if (!state.reportTracked) { track('report_shown'); setState({ reportTracked: true }); }
 }
 
+// Новая воронка позволяет оплатить до упражнений: тогда сначала упражнения, затем расчёт (testDone) и отчёт с программой
+function paidTest(justPaid = false) {
+  setState({ step: 'paidtest' });
+  const P = T.paidTest;
+  screen(`<div class="grow"></div>${justPaid ? `<p class="tip">${esc(T.report.paidOk)}</p>` : ''}<h1 class="rtitle">${esc(P.title)}</h1><p>${esc(P.lead)}</p>
+    <div class="prep-demo"><video src="assets/landing/hero-moves.mp4#t=0.1" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video></div>
+    <p class="small muted">${esc(P.note)}</p><div class="grow"></div>
+    <button class="btn" data-act="cam">${esc(P.btn)}</button>
+    <div class="sub-foot"><span>${esc(subLine())}</span><button class="link" data-act="manage">${esc(T.sub.manage)}</button></div>`, {
+    cam: () => { app.onclick = null; track('paidtest_start'); runStage({ done: testDone, exit: () => paidTest() }, () => paidTest()); },
+    manage: () => manageSub(),
+  });
+  prefetchPose();
+  if (!state.paidTestTracked) { track('paidtest_shown'); setState({ paidTestTracked: true }); }
+}
+// Оплата не завершилась у покупателя новой воронки (без результатов упражнений): обратно к её экрану цены
+function backToFunnel() { setState({ step: 'funnel' }); location.replace(location.pathname); }
+
+// План новой воронки (недели, день 1, чек-лист) в отчёте после оплаты — то, что обещал её экран цены
+const FUNNEL_Q = { legs: 'strength', arms: 'strength', core: 'strength', symmetry: 'balance' };
+function funnelPlan(profile, sports) {
+  const F = { en: FT_EN, de: FT_DE }[LANG];
+  if (!F || !state.funnel || !sports.length) return '';
+  const X = F.TX, nm = (k) => (LANG === 'de' ? F.SPORTS[k].name : F.SPORTS[k].name.toLowerCase());
+  const weeks = X.weeks(nm(sports[0].sport), nm((sports[1] || sports[0]).sport));
+  const q = FUNNEL_Q[profile.strongest] || profile.strongest;
+  const d1 = F.DAY1[q] || F.DAY1.balance;
+  return `<section class="fplan fv2"><h2 class="sec-title">${esc(X.paidTitle)}</h2>
+    <ol class="plan weeks">${weeks.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ol>
+    <div class="day1"><span class="tag">${esc(X.day1)}</span><b>${esc(d1[0])}</b><p>${esc(d1[1])}</p></div>
+    <details class="sec"><summary>${esc(X.checklistTitle)}</summary><ul class="checks-list">${X.checklist.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details></section>`;
+}
+
 // Повторный тест: подписка и выполненные тренировки сохраняются, квиз и результаты — заново
 function retest() {
   const keep = { sub: state.sub, paid: state.paid, workouts: state.workouts, history: [...(state.history || []), state.results ? { at: state.finishedAt, results: state.results } : null].filter(Boolean) };
@@ -509,7 +559,7 @@ function startWorkout(program) {
   if (doneToday()) return fullReport();
   track('workout_start', { id: w.id });
   app.onclick = null;
-  startStage({ list: w.items, mode: 'workout', exit: fullReport, done: (results) => {
+  runStage({ list: w.items, mode: 'workout', exit: fullReport, done: (results) => {
     const rec = { id: w.id, at: Date.now(), done: results.map((r) => ({ key: r.key, done: r.done, target: r.target, skipped: !!r.skipped })) };
     setState({ workouts: [...(state.workouts || []), rec] });
     if (state.subToken) subapi.sync(state.subToken, state.workouts);
@@ -518,7 +568,7 @@ function startWorkout(program) {
     screen(`<div class="grow"></div><h1 class="rtitle center">${esc(G.resultTitle)}</h1><p class="center">${esc(G.resultLead)}</p>
       <ul class="facts">${rec.done.map((r) => `<li>${esc(T.ex[r.key].name)}: ${r.skipped ? esc(T.result.facts.skipped('').replace(/^: /, '')) : `${r.done} / ${r.target}`}</li>`).join('')}</ul>
       <div class="grow"></div><button class="btn" data-act="back">${esc(G.toProgram)}</button>`, { back: () => fullReport() });
-  } });
+  } }, fullReport);
 }
 
 // ---------- 10. Моя подписка ----------
@@ -567,8 +617,7 @@ function boot() {
       const s = r.sub;
       setState({ subToken: token, sub: subapi.fromServer(s), paid: true, quiz: (s.quiz && s.quiz.product !== 'mind' && s.quiz) || state.quiz, results: (s.results && s.results.product !== 'mind' && s.results) || state.results, workouts: Array.isArray(s.workouts) && s.workouts.length ? s.workouts : (state.workouts || []), step: 'report' });
       track('sub_restored');
-      if (!state.results) return landing(); // подписка оформлена на тесте «Как думает ваш ребёнок»: этот тест ещё не пройден
-      return fullReport();
+      return state.results ? fullReport() : paidTest();
     }).catch(() => landing());
     return;
   }
@@ -598,27 +647,31 @@ function boot() {
         startSub(orderId);
         return fullReport(true);
       }
+      if (ok) { startSub(orderId); return paidTest(true); }
       track('pay_cancelled', { provider: payment.name });
-      return state.results ? result(T.paywall.cancelled) : landing();
+      return state.funnel ? backToFunnel() : state.results ? result(T.paywall.cancelled) : landing();
     });
     return;
   }
   if (ret.status) {
     cleanUrl();
-    if (ret.status === 'paid' && state.orderId && ret.orderId === state.orderId && state.results) {
+    if (ret.status === 'paid' && state.orderId && ret.orderId === state.orderId) {
       startSub(state.orderId);
-      return fullReport(true);
+      return state.results ? fullReport(true) : paidTest(true);
     }
     track('pay_cancelled', { provider: payment.name });
-    return result(T.paywall.cancelled);
+    return state.funnel ? backToFunnel() : state.results ? result(T.paywall.cancelled) : landing();
   }
   track('open', { ref: document.referrer ? new URL(document.referrer).hostname : '', utm: params.get('utm_source') || '' });
   // Продолжаем с места остановки (обновление страницы, возврат из другого приложения)
   if (subActive() && state.results) return state.step === 'manage' ? manageSub() : fullReport();
+  if (subActive()) return paidTest();
   if (state.results && ['calc', 'result', 'report', 'manage'].includes(state.step)) return result();
   if (state.step === 'prep' && state.quiz.age) return prep();
   if (state.step === 'quiz') return quiz(Math.min(state.quizIndex || 0, QUIZ.length - 1));
   landing();
+  // Кнопку Start могли нажать на вшитом первом экране ещё до загрузки программы (index.html ставит отметку) — продолжаем сразу
+  if (window.__ktStart) { window.__ktStart = 0; const b = app.querySelector('[data-act="start"]'); if (b) b.click(); }
 }
 boot();
 

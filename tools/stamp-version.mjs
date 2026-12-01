@@ -24,11 +24,14 @@ for (const p of walk(join(root, 'js')).filter((f) => f.endsWith('.js'))) {
     (m, a, spec, b) => (spec.includes('vendor/') ? m : a + tag(spec) + b));
   save(p, s, t);
 }
-for (const f of readdirSync(root).filter((f) => f.endsWith('.html'))) {
+// корневые страницы и тестовая версия beta/index.html (ссылки у неё начинаются с ../)
+for (const f of [...readdirSync(root).filter((f) => f.endsWith('.html')), 'beta/index.html']) {
   const p = join(root, f), s = readFileSync(p, 'utf8');
-  const t = s.replace(/(<script type="module" src=")(js\/[^"]+?\.js(?:\?v=[^"]*)?)(")/g, (m, a, spec, b) => a + tag(spec) + b)
+  const t = s.replace(/(<script type="module" src=")((?:\.\.\/)?js\/[^"]+?\.js(?:\?v=[^"]*)?)(")/g, (m, a, spec, b) => a + tag(spec) + b)
     .replace(/((?:from|import\()\s*')(\.\/js\/[^']+?\.js(?:\?v=[^']*)?)(')/g, (m, a, spec, b) => a + tag(spec) + b)
-    .replace(/(<link rel="stylesheet" href=")((?:css\/[^"]+?|legal)\.css(?:\?v=[^"]*)?)(")/g, (m, a, spec, b) => a + tag(spec) + b);
+    .replace(/(<link rel="stylesheet" href=")((?:(?:\.\.\/)?css\/[^"]+?|legal)\.css(?:\?v=[^"]*)?)(")/g, (m, a, spec, b) => a + tag(spec) + b);
   save(p, s, t);
 }
 console.log(`stamp ${stamp}: ${changed} files`);
+// Вшитый первый экран в index.html — из тех же текстов и разметки, что и программа
+execSync('node tools/build-shell.mjs', { cwd: root, stdio: 'inherit' });

@@ -1,19 +1,20 @@
 // Экран камеры: разрешение → проверка кадра → 4 упражнения. И запасной путь: разбор записи.
 
-import { T } from './i18n/index.js?v=e72c57b-mx4idzq1';
-import { CONFIG } from './config.js?v=e72c57b-mx4idzq1';
-import { state, setState, track, exportHandoff } from './store.js?v=e72c57b-mx4idzq1';
-import { detectEnv, chromeIntentUrl, safariUrl } from './env.js?v=e72c57b-mx4idzq1';
-import { openCamera, stopCamera, keepAwake, camStatus } from './camera.js?v=e72c57b-mx4idzq1';
-import { preloadPose, poseSupported, poseStatus, resetPersonLock, diag } from './pose.js?v=e72c57b-mx4idzq1';
-import { unlockAudio, preloadClips, say, sayQueue, stopVoice, exists } from './audio.js?v=e72c57b-mx4idzq1';
-import { framingCheck, frameLoop, createRun } from './session.js?v=e72c57b-mx4idzq1';
-import { createRaiseHand, createPlankHold } from './gesture.js?v=e72c57b-mx4idzq1';
-import { recording } from './analytics.js?v=e72c57b-mx4idzq1';
-import { demoSvg } from './demos.js?v=e72c57b-mx4idzq1';
-import { EX_QUALITY } from './scoring.js?v=e72c57b-mx4idzq1';
-import { greenOverlay } from './greenkey.js?v=e72c57b-mx4idzq1';
-import { createVisCoach } from './viscoach.js?v=e72c57b-mx4idzq1';
+import { T } from './i18n/index.js?v=d182b1b-mx34snko';
+import { CONFIG } from './config.js?v=d182b1b-mx34snko';
+import { state, setState, track, exportHandoff } from './store.js?v=d182b1b-mx34snko';
+import { detectEnv, chromeIntentUrl, safariUrl } from './env.js?v=d182b1b-mx34snko';
+import { openCamera, stopCamera, keepAwake, camStatus } from './camera.js?v=d182b1b-mx34snko';
+import { preloadPose, poseSupported, poseStatus, resetPersonLock, diag } from './pose.js?v=d182b1b-mx34snko';
+import { unlockAudio, preloadClips, say, sayQueue, stopVoice, exists } from './audio.js?v=d182b1b-mx34snko';
+import { framingCheck, frameLoop, createRun } from './session.js?v=d182b1b-mx34snko';
+import { createRaiseHand, createPlankHold } from './gesture.js?v=d182b1b-mx34snko';
+import { recording } from './analytics.js?v=d182b1b-mx34snko';
+import { demoSvg } from './demos.js?v=d182b1b-mx34snko';
+import { EX_QUALITY } from './scoring.js?v=d182b1b-mx34snko';
+import { greenOverlay } from './greenkey.js?v=d182b1b-mx34snko';
+import { createVisCoach } from './viscoach.js?v=d182b1b-mx34snko';
+import { toast } from './toast.js?v=d182b1b-mx34snko';
 // Подсказки видимости: новые фразы (vis_*) озвучиваются после записи голоса; пока их нет — ближайшая записанная
 const VIS_FALLBACK = { vis_cant_see: 'hint_show_full_body', vis_head: 'frame_step_back', vis_contrast: 'hint_show_full_body', vis_light_behind: 'hint_show_full_body', vis_more_light: null };
 const sayVis = (k) => { const c = exists(k) ? k : VIS_FALLBACK[k]; if (c) say(c, { interrupt: false }); };
@@ -137,14 +138,25 @@ export async function startStage({ done, exit, list = null, mode = 'live' }) {
   if (!alive) return;
   track('stage_ready', { ms: Math.round(performance.now() - t0) });
   setState({ fallback: false });
-  await framing();
+  await framing(true);
   if (!alive) return;
   track('test_start', { mode, age: state.quiz.age });
   const results = [];
   const items = plan();
   for (let i = 0; i < items.length; i++) {
-    const r = await liveExercise(items[i], i, items.length);
+    let r = await liveExercise(items[i], i, items.length);
     if (!alive) return;
+    // Ноль повторов без пропуска — упражнение повторяем один раз (29.11: у двоих из пяти дошедших до цены в коленях и приседах
+    // засчитался ноль: ребёнок выпадал из кадра или делал не так). Сначала говорим почему, затем проверка кадра и то же упражнение.
+    if (!r.skipped && r.done === 0) {
+      const unseen = (r.lostShare || 0) >= 0.2;
+      track('exercise_retry', { key: items[i].key, reason: unseen ? 'unseen' : 'zero' });
+      await retryNotice(unseen);
+      if (!alive) return;
+      if (!CONFIG.exercises[items[i].key].floor) { await framing(); if (!alive) return; }
+      r = await liveExercise(items[i], i, items.length);
+      if (!alive) return;
+    }
     results.push(r);
   }
   say('session_finished');
@@ -157,16 +169,29 @@ function finish(results, mode) {
 }
 
 // Проверка: голова и стопы в кадре
-function framing() {
+// Сообщение перед повтором упражнения: текстом на экране и голосом (если фраза записана)
+async function retryNotice(unseen) {
+  const key = unseen ? 'retry_unseen' : 'retry_zero';
+  hud.innerHTML = `<div class="big-center"><div class="t" style="font-size:26px;line-height:1.3;padding:0 22px">${esc(unseen ? T.cam.retryUnseen : T.cam.retryZero)}</div></div>`;
+  if (exists(key)) say(key);
+  await sleep(exists(key) ? 7500 : 4000); // фразы длятся 4,6–7 с
+}
+
+// first — первая проверка сразу после разрешения камеры: телефон ещё в руке у родителя. Первые SETUP_MS, пока в кадре никого нет,
+// показываем спокойную карточку «как поставить телефон», а не «не вижу вас» (29.11: 3 из 8 разрешивших камеру закрыли экран за 2–10 с).
+const SETUP_MS = 15000;
+function framing(first = false) {
   return new Promise((resolve) => {
     hud.innerHTML = `${topBar('')}<div class="frame-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="glass-card frame-card"><p class="fc-title">${esc(T.cam.frameTitle)}</p><p class="fc-msg" data-el="msg"></p>
-        <div class="checks"><span class="chk" data-el="head">${esc(T.cam.frameHead)}</span><span class="chk" data-el="feet">${esc(T.cam.frameFeet)}</span></div>
+      <div class="glass-card frame-card"><p class="fc-title" data-el="title">${esc(T.cam.frameTitle)}</p><p class="fc-msg" data-el="msg"></p>
+        <ol class="fc-steps" data-el="setup" hidden>${(T.cam.setupSteps || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        <div class="checks" data-el="checks"><span class="chk" data-el="head">${esc(T.cam.frameHead)}</span><span class="chk" data-el="feet">${esc(T.cam.frameFeet)}</span></div>
         <button class="glass-btn wide" data-act="start-anyway" hidden>${esc(T.cam.startAnyway)}</button></div>`;
     const msg = $('[data-el=msg]', hud), head = $('[data-el=head]', hud), feet = $('[data-el=feet]', hud);
-    let okSince = null, doneFlag = false, lastHint = 0;
+    const title = $('[data-el=title]', hud), setupEl = $('[data-el=setup]', hud), checks = $('[data-el=checks]', hud);
+    let okSince = null, doneFlag = false, lastHint = 0, setup = first && !!T.cam.setupTitle, setupShown = null;
     const t0 = performance.now();
-    const coach = createVisCoach({ video, track, where: 'framing', text: visText, show: () => {}, say: (k) => { if (performance.now() - t0 > 4500) sayVis(k); } });
+    const coach = createVisCoach({ video, track, where: 'framing', text: visText, show: () => {}, say: (k) => { if (!setup && performance.now() - t0 > 4500) sayVis(k); } });
     const end = (how) => { if (doneFlag) return; doneFlag = true; if (stopLoop) { stopLoop(); stopLoop = null; } track('framing_ok', { how, ms: Math.round(performance.now() - t0), fps: poseStatus.fps }); resolve(); };
     hud.onclick = (e) => { const a = e.target.closest('[data-act]'); if (!a) return; if (a.dataset.act === 'start-anyway') end('manual'); if (a.dataset.act === 'switch-cam') switchCamera(); };
     stopLoop = frameLoop(video, (lm) => {
@@ -175,11 +200,20 @@ function framing() {
       head.classList.toggle('ok', c.head); feet.classList.toggle('ok', c.feet);
       hud.querySelector('.frame-card').classList.toggle('ok', c.ok);
       const vp = coach.frame(lm);
+      // Карточка установки: пока никого не видно и не вышло время. Как только человек появился в кадре — обычные подсказки.
+      if (setup && (c.body || performance.now() - t0 > SETUP_MS)) setup = false;
+      if (setup !== setupShown) {
+        setupShown = setup;
+        title.textContent = setup ? T.cam.setupTitle : T.cam.frameTitle;
+        setupEl.hidden = !setup; msg.hidden = setup; checks.hidden = setup;
+        if (first) track(setup ? 'setup_card_shown' : 'setup_card_end', { ms: Math.round(performance.now() - t0) });
+        if (setup && exists('setup_phone')) setTimeout(() => { if (setup && !doneFlag) say('setup_phone', { interrupt: false }); }, 900); // те же три шага голосом
+      }
       msg.textContent = c.ok ? T.cam.frameOk : vp && visText(vp) ? visText(vp) : !c.body ? T.cam.frameNoBody : !c.head ? T.cam.frameNoHead : T.cam.frameNoFeet;
       const now = performance.now();
       if (c.ok) { okSince = okSince ?? now; if (now - okSince > 1000) end('auto'); } else okSince = null; // «Чудово!» звучит в начале вступления первого упражнения одной очередью, чтобы не перебить инструкцию
       // Голосовые подсказки кадра — viscoach (темно, свет сзади, не видно, далеко/близко, ноги/голова), после вступления
-      if (now - t0 > 8000) $('[data-act=start-anyway]', hud).hidden = false;
+      if (!setup && now - t0 > (first ? SETUP_MS : 8000)) $('[data-act=start-anyway]', hud).hidden = false;
     });
   });
 }
@@ -360,7 +394,7 @@ async function liveExercise(p, i, n) {
   } else say('cue_great', { interrupt: true });
   if (!alive) return null;
   return new Promise((resolve) => {
-    let ui, hintTimer = 0, kneeling = false, kneelSaid = 0, kneelN = 0;
+    let ui, hintTimer = 0, kneeling = false, kneelFrames = 0, tapFrames = 0;
     const kneeWatch = createKneeWatch();
     const run = createRun({
       key: p.key, target: p.target, capSec: p.capSec, ageGroup: state.quiz.age || CONFIG.defaultAge, timed: !!p.timed,
@@ -374,10 +408,12 @@ async function liveExercise(p, i, n) {
           if (stopLoop) { stopLoop(); stopLoop = null; }
           clearTimeout(hintTimer);
           if (carry && !r.skipped) r = { ...r, done: r.target >= 999 ? r.done + carry : Math.min(r.target, r.done + carry), completed: r.target < 999 ? r.done + carry >= r.target : r.completed, metrics: { ...r.metrics, motionStartCarry: carry } };
-          track('exercise_done', { key: p.key, done: r.done, target: r.target, reason: r.reason, sec: r.elapsedSec, fps: poseStatus.fps, ms: Math.round(poseStatus.ms || 0), n: poseStatus.people || 0, skipped: !!r.skipped, summary: `f${diag.frames} np${diag.noPose} ld${diag.lockDrop} e${diag.errors} ${poseStatus.delegate}` });
+          if (p.key === 'shoulder_taps' && tapFrames > 10 && kneelFrames / tapFrames >= 0.5) r = { ...r, easy: true };
+          r = { ...r, lostShare: diag.frames ? Math.round(((diag.noPose + diag.lockDrop) / diag.frames) * 100) / 100 : 0 }; // доля кадров без ребёнка — для решения о повторе
+          track('exercise_done', { key: p.key, done: r.done, target: r.target, reason: r.reason, sec: r.elapsedSec, fps: poseStatus.fps, ms: Math.round(poseStatus.ms || 0), n: poseStatus.people || 0, skipped: !!r.skipped, mode: r.easy ? 'easy' : undefined, summary: `f${diag.frames} np${diag.noPose} ld${diag.lockDrop} e${diag.errors} ${poseStatus.delegate}` });
           diag.frames = 0; diag.noPose = 0; diag.lockDrop = 0;
           drawSkeleton(null);
-          if (!r.skipped) { hud.innerHTML = `<div class="big-center"><div class="done-big" aria-hidden="true">✓</div><div class="t" style="font-size:36px">${esc(T.cam.done)}</div></div>`; await sleep(900); }
+          if (!r.skipped && r.done > 0) { hud.innerHTML = `<div class="big-center"><div class="done-big" aria-hidden="true">✓</div><div class="t" style="font-size:36px">${esc(T.cam.done)}</div></div>`; await sleep(900); }
           resolve(r);
         },
       },
@@ -394,15 +430,12 @@ async function liveExercise(p, i, n) {
       // Тело должно быть в кадре целиком (стоя): иначе подсказка «отойдите» (прогон 26.11: вплотную к телефону было видно одно лицо)
       // Не видно / темно / далеко / обрезаны ноги — голосом и строкой на экране (viscoach, Юрий 27.11)
       runCoach.frame(lm);
-      // Касания плеч: колени на полу не засчитываем (Юрий 26.11). Камера у пола спереди: при упоре на коленях колени
-      // в кадре на уровне ладоней (пол), на носках — заметно выше (прогоны 5 и 6: разница 0,15 против 0,01–0,05 кадра).
-      if (p.key === 'shoulder_taps' && lm) {
-        const now = performance.now();
-        kneeling = kneeWatch(lm, now);
-        if (kneeling) { ui.hint.textContent = T.cam.kneesUp; if (now - kneelSaid > 5000) { kneelSaid = now; kneelN++; say(kneelN % 2 ? 'hint_no_knees_on_floor' : 'hint_keep_body_straight', { interrupt: false }); } }
-        else if (ui.hint.textContent === T.cam.kneesUp) ui.hint.textContent = '';
-      }
-      run.frame(kneeling ? null : lm);
+      // Касания плеч с колен ЗАСЧИТЫВАЕМ как облегчённый вариант (Юрий 29.11; до этого с 26.11 не засчитывали — у детей 4–8 лет
+      // выходило 0–4 касания: планку на носках они не держат). Счёт идёт как обычно, без замечаний «колени от пола»;
+      // если больше половины упражнения прошло на коленях, результат помечается easy и в отчёте стоит пометка.
+      // Признак «на коленях»: камера у пола спереди, колени в кадре на уровне ладоней (на носках — заметно выше).
+      if (p.key === 'shoulder_taps' && lm) { kneeling = kneeWatch(lm, performance.now()); tapFrames++; if (kneeling) kneelFrames++; }
+      run.frame(lm);
       if (window.__poseTap) try { window.__poseTap(p.key, lm); } catch { /* диагностика прогона (tools/e2e-iphone-wi.mjs), у покупателя не задана */ }
     });
   });
@@ -427,6 +460,9 @@ function showBlocked(kind) {
   const fb = `<div class="box"><button class="btn line" data-act="fallback">${esc(B.fallbackCta)}</button><p class="small muted center">${esc(B.fallbackNote)}</p></div>`;
 
   const tooOld = kind === 'oldos' || (kind === 'model' && !poseSupported());
+  // Переход в Safari по схеме x-safari-https работает с iOS 17. На iOS 16 кнопка «Открыть в Safari» не делает ничего
+  // (29.11: её нажали 7 раз подряд) — там главное действие «скопировать ссылку», как в TikTok.
+  const oldIos = env.platform === 'ios' && parseInt(env.osVersion, 10) > 0 && parseInt(env.osVersion, 10) < 17;
   if (tooOld) {
     // Старая система: повтор и другой браузер не помогут. Ответы едут в ссылке — открыть на другом телефоне или после обновления.
     head = `<h1 class="rtitle">${esc(B.oldTitle)}</h1><p>${esc(env.platform === 'ios' ? B.oldLeadIos : B.oldLead)}</p>`;
@@ -436,7 +472,7 @@ function showBlocked(kind) {
     head = `<h1 class="rtitle">${esc(B.openChromeTitle)}</h1><p>${esc(B.openChromeLead)}</p>`;
     body = `<a class="btn" data-act="open-chrome" href="${esc(chromeIntentUrl(link))}">${esc(B.openChrome)}</a><p class="small muted center">${esc(B.openManual)}</p><button class="btn ghost" data-act="copy">${esc(B.copyLink)}</button>${fb}`;
     track('open_in_chrome_shown', { kind });
-  } else if (env.inApp && env.platform === 'ios' && !['Instagram', 'Facebook', 'Messenger'].includes(env.app)) {
+  } else if (env.inApp && env.platform === 'ios' && ((oldIos && kind !== 'denied') || !['Instagram', 'Facebook', 'Messenger'].includes(env.app))) {
     // TikTok и др.: переход в Safari по схеме не работает (проверено Юрием 25.11), меню «Открыть в браузере» нет.
     // Главное действие — скопировать ссылку с ответами и открыть её в Safari. Запасной путь «записать видео» здесь тоже не работает — не показываем.
     head = `<h1 class="rtitle">${esc(B.copyTitle)}</h1><p>${esc(B.copyLead)}</p>`;
@@ -450,7 +486,7 @@ function showBlocked(kind) {
       // Прогон рекламы 27.11: в Facebook/Instagram отказали в камере и ушли с экрана «откройте в Safari». Отказ чаще случайный:
       // главное действие — спокойно попробовать ещё раз (перезагрузка, ответы сохранены), Safari — запасной путь.
       head = `<h1 class="rtitle">${esc(B.deniedTitle)}</h1><p>${esc(B.retryLead)}</p>`;
-      body = `${reload}<a class="btn line" data-act="open-safari" href="${esc(safariUrl(link))}">${esc(B.openSafari)}</a><details class="box"><summary class="small"><b>${esc(B.stillBlocked)}</b></summary>${steps(B.howIosInApp(env.app || 'Instagram'))}</details>`;
+      body = `${reload}${oldIos ? `<button class="btn line" data-act="copy">${esc(B.copyLink)}</button>` : `<a class="btn line" data-act="open-safari" href="${esc(safariUrl(link))}">${esc(B.openSafari)}</a>`}<details class="box"><summary class="small"><b>${esc(B.stillBlocked)}</b></summary>${steps(B.howIosInApp(env.app || 'Instagram'))}</details>`;
     } else body = `<a class="btn" data-act="open-safari" href="${esc(safariUrl(link))}">${esc(B.openSafari)}</a><p class="small muted center">${esc(B.openManual)}</p><button class="btn ghost" data-act="copy">${esc(B.copyLink)}</button>`;
     track('open_in_safari_shown', { kind });
   } else if (kind === 'denied') {
@@ -481,9 +517,7 @@ function showBlocked(kind) {
   };
 }
 
-export function toast(text) {
-  const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
-}
+export { toast };
 
 // ---------- Запасной путь: запись обычной камерой телефона, разбор в браузере ----------
 export async function startFallback({ done, exit }) {

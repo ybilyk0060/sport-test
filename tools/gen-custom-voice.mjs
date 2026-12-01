@@ -9,6 +9,19 @@ const KID = '/Volumes/KidsneyDrive/dev/kidsney';
 const { buildRequest, synthesize, bearerFromServiceAccount } = await import(`${KID}/scripts/voice/tts.mjs`);
 
 const PHRASES = [
+  // 29.11: установка телефона в первые секунды после камеры и повтор упражнения с нулём повторов
+  { key: 'setup_phone', style: 'howto', text: {
+    uk: 'Обіпри телефон об стіну або стілець і відійди на два-три кроки. Тест почнеться сам, коли я побачу тебе з голови до ніг.',
+    en: 'Lean the phone against a wall or a chair and step back two or three steps. The test starts by itself when I can see you head to toe.',
+    de: 'Lehn das Handy an eine Wand oder einen Stuhl und geh zwei bis drei Schritte zurück. Der Test startet von selbst, sobald ich dich von Kopf bis Fuß sehe.' } },
+  { key: 'retry_unseen', style: 'hint', text: {
+    uk: 'Я погано тебе бачив. Зробімо це ще раз. Відійди, щоб я бачив тебе з голови до ніг.',
+    en: 'I couldn’t see you well. Let’s do this one again. Step back so I can see you head to toe.',
+    de: 'Ich konnte dich nicht gut sehen. Wir machen das noch einmal. Geh zurück, bis ich dich von Kopf bis Fuß sehe.' } },
+  { key: 'retry_zero', style: 'hint', text: {
+    uk: 'Я не зарахував жодного повтору. Подивись приклад, і спробуймо ще раз!',
+    en: 'I didn’t catch any reps. Watch the example and let’s try once more!',
+    de: 'Ich habe keine Wiederholung gezählt. Schau dir das Beispiel an, wir versuchen es noch einmal!' } },
   // Подсказки видимости (27.11): тест сам говорит, если ребёнка не видно, темно, свет сзади, не видно головы или ног
   { key: 'vis_more_light', style: 'hint', text: { uk: "Занадто темно. Увімкни, будь ласка, світло.", en: "It’s too dark. Please turn on the light.", de: "Es ist zu dunkel. Bitte mach das Licht an." } },
   { key: 'vis_light_behind', style: 'hint', text: { uk: "Забагато світла позаду тебе. Постав телефон так, щоб вікно було за телефоном.", en: "Too much light behind you. Turn the phone so the window is behind the phone.", de: "Zu viel Licht hinter dir. Stell das Handy so, dass das Fenster hinter dem Handy ist." } },
