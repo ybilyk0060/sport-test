@@ -100,7 +100,7 @@ export function loadPaddle(onEvent) {
 async function sha256(s) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch { return ''; }
 }
-// Страна покупателя для окна Paddle (чтобы не спрашивать отдельным шагом): из языка браузера (en-US → US) или часового пояса
+// Страна по языку браузера (en-US → US) или часовому поясу: только пометка заказа для Meta (customData.country). В окно оплаты не передаётся.
 function country() {
   try {
     const m = /-([A-Z]{2})$/i.exec(navigator.language || ''); if (m) return m[1].toUpperCase();
@@ -154,7 +154,9 @@ const paddleProvider = {
       items: [{ priceId: pr.price, quantity: 1 }],
       // ?code=КОД — промокод Paddle применяется сам (проверочная покупка, партнёрские коды); иначе скидка первого платежа, пока идёт таймер
       ...disc,
-      ...(email ? { customer: { email, ...(country() ? { address: { countryCode: country() } } : {}) } } : {}),
+      // 01.12.2026: страну в окно оплаты не передаём, её определяет сам Paddle (по IP). Раньше брали регион из языка браузера:
+      // у немца с браузером en-US подставлялись США и поле ZIP, а код вроде RU Paddle отклонял с предупреждением.
+      ...(email ? { customer: { email } } : {}),
       // order_ref — связь с заказом; остальное — для покупки в Meta с сервера (Conversions API), email только в виде хеша
       // st_* — чтобы сервер сам создал подписку и отправил письмо, если покупатель закрыл вкладку до возврата на сайт (email Paddle и так получает)
       customData: { order_ref: orderId, ...adContext(), ...(em ? { em } : {}), ...(country() ? { country: country() } : {}),
