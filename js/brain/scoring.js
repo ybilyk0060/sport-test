@@ -93,25 +93,40 @@ export function streak(doneDays, today) {
 }
 
 // Игры по навыкам. Первые в списке — задания теста.
-export const GAMES = { memory: ['grid', 'nback'], focus: ['flanker', 'odd'], speed: ['react', 'bigger'], math: ['math', 'series'] };
+export const GAMES = { memory: ['grid', 'nback', 'simon', 'pairs'], focus: ['flanker', 'odd', 'stroop', 'dots'], speed: ['react', 'bigger', 'match'], math: ['math', 'series', 'truth', 'missing'] };
+// План идёт циклами по 4 недели, как обещано на экране цены (T.pay.weekPlan):
+// 1 — стартовый уровень и первый слабый навык; 2 — оба слабых навыка; 3 — все четыре навыка, уровни сложнее; 4 — повторный тест и следующий план.
+// Новые игры открываются со 2-й и с 3-й недели, чтобы у каждой недели было своё содержание.
+export const UNLOCK = { simon: 2, stroop: 2, match: 2, truth: 2, pairs: 3, dots: 3, missing: 3 };
+export const weekOf = (day) => Math.max(1, Math.ceil(day / 7));
+export const stageOf = (day) => ((weekOf(day) - 1) % 4) + 1;
+export const isOpen = (id, day) => (UNLOCK[id] || 1) <= weekOf(day);
+export const levelBoost = (day) => (stageOf(day) === 3 ? 2 : 0); // 3-я неделя цикла: игры начинаются с уровня выше
 export const GAME_SKILL = Object.fromEntries(Object.entries(GAMES).flatMap(([s, ids]) => ids.map((id) => [id, s])));
 // Игра с экранами до и после занимает около полутора минут: 5 минут — 3 игры, 10 — 6, 15 — все 8
 export const gamesPerDay = (mins) => (mins <= 5 ? 3 : mins >= 15 ? 8 : 6);
 
-// Тренировка дня: фокус-навыки (слабые места) встречаются каждый день, остальные чередуются. Детерминировано по номеру дня.
+// Тренировка дня: слабые навыки (фокус) встречаются каждый день, остальные чередуются. Детерминировано по номеру дня.
+// Этап недели решает, кому достаётся вторая игра в день: 1 — первому слабому навыку, 2 и 4 — обоим, 3 — всем по кругу.
 export function dailyPlan(day, focus = [], mins = 10) {
-  const n = gamesPerDay(mins);
-  const f = focus.filter((k) => GAMES[k]);
-  const rest = SKILLS.filter((k) => !f.includes(k));
-  const pick = (skill, shift = 0) => GAMES[skill][(day + shift) % GAMES[skill].length];
+  const n = gamesPerDay(mins), stage = stageOf(day);
+  const pool = (k) => GAMES[k].filter((id) => isOpen(id, day));
+  const all = focus.filter((k) => GAMES[k]);
+  const extra = stage === 1 ? all.slice(0, 1) : stage === 3 ? [] : all;
+  const rest = SKILLS.filter((k) => !all.includes(k));
+  // Номер игры внутри навыка идёт неравномерным шагом (1, 2 или 3 за день): так за пару недель выпадают все игры навыка,
+  // а не только чётные или нечётные, когда сам навык попадает в план через день
+  const pick = (skill, shift = 0) => { const p = pool(skill); return p[(day + Math.floor(day / 2) + Math.floor(day / 3) + shift + SKILLS.indexOf(skill)) % p.length]; };
+  const turn = (a) => a.map((_, i) => a[(i + day) % a.length]);
   const out = [];
   const add = (id) => { if (id && !out.includes(id)) out.push(id); };
-  // 1) по одной игре на каждый фокус-навык
-  f.forEach((k, i) => add(pick(k, i)));
+  // 1) по одной игре на каждый слабый навык
+  all.forEach((k, i) => add(pick(k, i)));
   // 2) остальные навыки по кругу
   for (let i = 0; out.length < n && i < rest.length; i++) add(pick(rest[(day + i) % rest.length], i));
-  // 3) добираем вторыми играми фокус-навыков, потом любыми
-  for (const k of [...f, ...SKILLS]) { if (out.length >= n) break; for (const id of GAMES[k]) { if (out.length >= n) break; add(id); } }
+  // 3) добираем вторыми играми навыков этапа, потом любыми открытыми
+  for (const k of extra) { if (out.length < n) add(turn(pool(k)).find((x) => !out.includes(x))); }
+  for (let r = 0; r < 4 && out.length < n; r++) for (const k of turn(SKILLS)) { if (out.length < n) add(turn(pool(k)).find((x) => !out.includes(x))); }
   return out.slice(0, n);
 }
 

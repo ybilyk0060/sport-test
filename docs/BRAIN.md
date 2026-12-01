@@ -20,7 +20,8 @@
 ## Что получает подписчик
 
 - Тренировка дня: 3, 6 или 8 игр (5, 10 или 15 минут), слабые навыки каждый день.
-- 8 игр: Memory Grid, One Back, Arrow Focus, Odd One Out, Quick Tap, Bigger Number, Quick Sums, Number Pattern.
+- 15 игр. Стартовые 8 (с первого дня): Memory Grid, One Back, Arrow Focus, Odd One Out, Quick Tap, Bigger Number, Quick Sums, Number Pattern. Со 2-й недели: Sequence, Color Clash, Spot the Change, True or False. С 3-й недели: Pairs, More Dots, Missing Number (`UNLOCK` в `js/brain/scoring.js`).
+- План идёт циклами по 4 недели, как обещано на экране цены: 1 — стартовый уровень и первый слабый навык (ему вторая игра в день); 2 — оба слабых навыка; 3 — все четыре навыка по кругу, игры стартуют с уровня выше; 4 — повторный тест и следующий цикл. Этап недели и новые игры показаны в кабинете над тренировкой дня; закрытые игры в списке помечены замком.
 - Повторный тест с 7-го дня и дальше раз в неделю, график возраста мозга.
 - Разбор четырёх навыков («возраст навыка»), личные рекорды, серия дней.
 - Советы по привычкам из анкеты (сон, движение, чтение, новое).
@@ -96,7 +97,7 @@ node tools/e2e-brain.mjs      # вся воронка в Chrome: en (фунты)
 
 - `brain.html`, `legal-brain-en.html`
 - `js/brain/app.js` — воронка и кабинет
-- `js/brain/games.js` — 8 игр
+- `js/brain/games.js` — 15 игр
 - `js/brain/scoring.js` — расчёт возраста, план дня, серия
 - `js/brain/texts.js` — тексты
 - `js/brain/legal.js` — реквизиты и таблица цен на юридической странице

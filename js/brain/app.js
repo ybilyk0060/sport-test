@@ -11,7 +11,7 @@ import { track as trackRaw, state as visitor } from '../store.js?v=e72c57b-mx4id
 import { initConsent, sendLead, screenView } from '../analytics.js?v=e72c57b-mx4idzq1';
 import * as subapi from '../subapi.js?v=e72c57b-mx4idzq1';
 import { UI, LANG_NAMES } from './texts.js?v=e72c57b-mx4idzq1';
-import { score, SKILLS, GAME_SKILL, dailyPlan, dayNumber, streak, retestDue, nextRetestIn } from './scoring.js?v=e72c57b-mx4idzq1';
+import { score, SKILLS, GAME_SKILL, dailyPlan, dayNumber, streak, retestDue, nextRetestIn, UNLOCK, weekOf, stageOf, isOpen, levelBoost } from './scoring.js?v=e72c57b-mx4idzq1';
 import { play, META, TEST_TASKS } from './games.js?v=e72c57b-mx4idzq1';
 
 const app = document.getElementById('app');
@@ -448,7 +448,7 @@ const today = () => dayNumber(st.sub.startedAt);
 const focusOf = () => (st.focus && st.focus.length ? st.focus : st.result ? st.result.order.slice(-2) : []);
 const todayPlan = () => dailyPlan(today(), focusOf(), st.mins || 10);
 const doneToday = () => st.done[today()] || [];
-const gameBest = (id) => (st.stats[id] ? unit(id, st.stats[id].best) : null);
+const gameBest = (id) => (st.stats[id] && st.stats[id].best ? unit(id, st.stats[id].best) : null); // нулевой результат рекордом не показываем
 function chart(list, real) {
   if (list.length < 2) return `<p class="small muted">${esc(T.home.trendOne)}</p>`;
   const W = 320, H = 130, px = 26, py = 18, vals = list.map((x) => x.age).concat(real ? [real] : []);
@@ -482,9 +482,12 @@ function home() {
   const day = today(), plan = todayPlan(), done = doneToday(), left = plan.filter((id) => !done.includes(id)), all = left.length === 0;
   const last = st.ages[st.ages.length - 1] || { age: r.brainAge, levels: r.levels, skillAges: r.skillAges, t: st.testedAt };
   const due = retestDue(st.sub.startedAt, last.t), tips = habitTips(), n = streak(st.doneDays, day);
+  const fresh = Object.keys(UNLOCK).filter((id) => UNLOCK[id] === weekOf(day)); // игры, открывшиеся на этой неделе
   const gi = (id, right) => `<li><span class="gi" aria-hidden="true">${META[id].icon}</span><span class="gn"><b>${esc(T.games[id].name)}</b><small>${esc(gameBest(id) ? H.best(gameBest(id)) : T.games[id].how)}</small></span>${right}</li>`;
   screen(`<div class="b-head"><span class="badge">${esc(H.badge)}</span><span class="b-streak">🔥 ${esc(H.streak(n))}</span></div>
     <div class="b-card${all ? '' : ' hot'}"><h2>${esc(H.todayH(day))}</h2>
+      <p class="b-stage"><b>${esc(T.pay.week(weekOf(day)))}</b> · ${esc(T.pay.weekPlan(...focusNames())[stageOf(day) - 1])}</p>
+      ${fresh.length ? `<p class="small b-new">✨ ${esc(H.newGames(fresh.map((id) => T.games[id].name).join(', ')))}</p>` : ''}
       ${all ? `<p>✅ ${esc(H.doneToday)}</p>` : `<p class="muted">${esc(H.todayLead(plan.length, st.mins || 10))}</p>`}
       <ul class="b-glist">${plan.map((id) => gi(id, done.includes(id) ? '<span class="ok">✓</span>' : '')).join('')}</ul>
       ${all ? '' : `<button class="btn" data-act="start">${esc(done.length ? H.cont : H.start)}</button>`}</div>
@@ -494,7 +497,7 @@ function home() {
       ${due ? `<p><b>${esc(H.retestNow)}</b></p><button class="btn line" data-act="retest">${esc(H.retestBtn)}</button>` : `<p class="small muted">${esc(H.retestIn(nextRetestIn(Math.max(last.t, st.sub.startedAt))))}</p>`}</div>
     <div class="b-card"><h2>${esc(H.skillsH)}</h2>${bars(last)}</div>
     ${tips.length ? `<details class="fold"><summary>${esc(H.habitsH)}</summary><ul class="b-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <details class="fold"><summary>${esc(H.gamesH)}</summary><ul class="b-glist">${Object.keys(META).map((id) => gi(id, `<button class="b-mini" data-act="free" data-k="${id}">${esc(H.play)}</button>`)).join('')}</ul></details>
+    <details class="fold"><summary>${esc(H.gamesH)}</summary><ul class="b-glist">${Object.keys(META).map((id) => gi(id, isOpen(id, day) ? `<button class="b-mini" data-act="free" data-k="${id}">${esc(H.play)}</button>` : `<span class="small muted b-lock">🔒 ${esc(H.opensWeek(UNLOCK[id]))}</span>`)).join('')}</ul></details>
     <p class="small muted center">${esc(subLine())}</p>
     <button class="link center" data-act="manage">${esc(H.manage)}</button>
     <p class="fine">${esc(T.disclaimer)}</p>
@@ -523,7 +526,7 @@ function playGame(id, { free = false, index = 0, total = 0 } = {}) {
       screen('<div class="g-host" data-el="host" style="display:flex;flex-direction:column;flex:1"></div><button class="link center g-quit" data-act="quit">' + esc(D.quit) + '</button>', { quit: () => home() });
       onBack = () => home();
       pushHist();
-      const g = play(id, app.querySelector('[data-el=host]'), { T, mode: 'train', level: st.stats[id] ? st.stats[id].best : 0, fast: FAST });
+      const g = play(id, app.querySelector('[data-el=host]'), { T, mode: 'train', level: (st.stats[id] ? st.stats[id].best : 0) + levelBoost(today()), fast: FAST });
       game = g;
       let res;
       try { res = await g.done; } catch (e) { if (g.isStop(e)) return; throw e; }

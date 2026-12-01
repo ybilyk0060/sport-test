@@ -1,6 +1,6 @@
 // Проверки теста «Возраст мозга»: расчёт возраста, план дня, серия, повторный тест, полнота текстов и цен.
 import assert from 'node:assert/strict';
-import { score, expected, taskAge, levelOf, metric, NORMS, SKILLS, GAMES, GAME_SKILL, dailyPlan, gamesPerDay, dayNumber, streak, retestDue, nextRetestIn, LIMIT, AGE_MIN, AGE_MAX } from '../js/brain/scoring.js';
+import { score, expected, taskAge, levelOf, metric, NORMS, SKILLS, GAMES, GAME_SKILL, UNLOCK, weekOf, stageOf, isOpen, levelBoost, dailyPlan, gamesPerDay, dayNumber, streak, retestDue, nextRetestIn, LIMIT, AGE_MIN, AGE_MAX } from '../js/brain/scoring.js';
 import { META, TEST_TASKS } from '../js/brain/games.js';
 import { UI } from '../js/brain/texts.js';
 
@@ -57,8 +57,8 @@ ok('кривые: с возрастом память и счёт ниже, ре�
   assert.equal(Math.round(SKILLS.reduce((s, k) => s + NORMS[k].weight, 0) * 100), 100);
 });
 ok('игры: у каждого навыка две, задание теста — первая', () => {
-  assert.equal(Object.keys(META).length, 8);
-  for (const k of SKILLS) { assert.equal(GAMES[k].length, 2); for (const id of GAMES[k]) { assert.equal(META[id].skill, k); assert.equal(GAME_SKILL[id], k); } }
+  assert.equal(Object.keys(META).length, 15);
+  for (const k of SKILLS) { assert.ok(GAMES[k].length >= 3); for (const id of GAMES[k]) { assert.equal(META[id].skill, k); assert.equal(GAME_SKILL[id], k); } }
   for (const [skill, id] of TEST_TASKS) assert.equal(GAMES[skill][0], id);
 });
 ok('план дня: нужное число игр, без повторов, фокус-навыки каждый день, стабилен в течение дня', () => {
@@ -69,7 +69,14 @@ ok('план дня: нужное число игр, без повторов, ф
     for (const f of focus) assert.ok(p.some((id) => GAME_SKILL[id] === f), `day ${d} ${f}`);
     assert.deepEqual(dailyPlan(d, focus, mins), p);
   }
-  // за неделю встречаются все 8 игр
+  // недели плана: первая неделя — только 8 стартовых игр, со 2-й открываются 4 новые, с 3-й все 15; цикл этапов 1-2-3-4
+  for (let d = 1; d <= 7; d++) for (const id of dailyPlan(d, ['memory', 'speed'], 15)) assert.ok(!UNLOCK[id], `день ${d}: ${id} открыта раньше срока`);
+  for (const id of Object.keys(UNLOCK)) { assert.ok(META[id], id); assert.ok(!isOpen(id, 7) && isOpen(id, 15), id); }
+  assert.deepEqual([1, 7, 8, 15, 22, 28, 29, 84].map(stageOf), [1, 1, 2, 3, 4, 4, 1, 4]); assert.deepEqual([1, 8, 84].map(weekOf), [1, 2, 12]);
+  assert.equal(levelBoost(16), 2); assert.equal(levelBoost(9), 0);
+  { const w2 = new Set(), w3 = new Set(); for (let d = 8; d <= 14; d++) dailyPlan(d, ['memory', 'speed'], 10).forEach((x) => w2.add(x)); for (let d = 15; d <= 28; d++) dailyPlan(d, ['memory', 'speed'], 10).forEach((x) => w3.add(x));
+    for (const id of Object.keys(UNLOCK)) if (UNLOCK[id] === 2) assert.ok(w2.has(id), `2-я неделя без ${id}`); assert.equal(new Set([...w2, ...w3]).size, 15, 'за 3–4 недели встречаются все 15 игр'); }
+  // за первую неделю встречаются все 8 стартовых игр
   const seen = new Set(); for (let d = 1; d <= 7; d++) dailyPlan(d, ['focus'], 5).forEach((x) => seen.add(x));
   assert.equal(seen.size, 8);
   assert.equal(dailyPlan(3, [], 10).length, 6);

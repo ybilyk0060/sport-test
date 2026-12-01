@@ -20,6 +20,14 @@ export const META = {
   bigger: { skill: 'speed', icon: '⚖️', better: 'high', unit: 'right' },
   math: { skill: 'math', icon: '➕', better: 'high', unit: 'right' },
   series: { skill: 'math', icon: '🔢', better: 'high', unit: 'right' },
+  // игры, которые открываются со 2-й и 3-й недели плана (scoring.js: UNLOCK)
+  simon: { skill: 'memory', icon: '🎹', better: 'high', unit: 'tiles' },
+  pairs: { skill: 'memory', icon: '🃏', better: 'high', unit: 'right' },
+  stroop: { skill: 'focus', icon: '🎨', better: 'high', unit: 'right' },
+  dots: { skill: 'focus', icon: '🫧', better: 'high', unit: 'right' },
+  match: { skill: 'speed', icon: '👀', better: 'high', unit: 'right' },
+  truth: { skill: 'math', icon: '✅', better: 'high', unit: 'right' },
+  missing: { skill: 'math', icon: '❓', better: 'high', unit: 'right' },
 };
 
 class Stopped extends Error {}
@@ -288,7 +296,176 @@ async function series(c, root, { T, fast }) {
   return { raw: { right, wrong }, main: net, points: net * 9, level: net };
 }
 
-const RUN = { grid, nback, flanker, odd, react, bigger, math, series };
+// ---------- 9. Память: последовательность (повторить порядок вспышек) ----------
+async function simon(c, root, { T, level, fast }) {
+  const G = T.games.simon, ui = frame(root, G.name);
+  let n = Math.max(3, Math.min(6, (level || 4) - 1)), best = 0, fails = 0, rounds = 0;
+  const maxN = 10, maxRounds = fast ? 2 : 10;
+  ui.body.innerHTML = `<p class="g-say" data-el="say"></p><div class="tiles" style="--side:3" data-el="pad">${Array.from({ length: 9 }, (_, i) => `<button class="tile" data-k="${i}" disabled></button>`).join('')}</div>`;
+  const say = ui.body.querySelector('[data-el=say]'), pad = ui.body.querySelector('[data-el=pad]'), tiles = [...pad.children];
+  const lock = (v) => tiles.forEach((t) => { t.disabled = v; });
+  while (rounds < maxRounds && fails < 2 && n <= maxN) {
+    rounds++; ui.count(G.count(n)); ui.bar(n / maxN);
+    const seq = []; while (seq.length < n) { const k = rnd(9); if (k !== seq[seq.length - 1]) seq.push(k); }
+    lock(true); say.textContent = G.watch; await c.sleep(fast ? 100 : 500);
+    for (const k of seq) { tiles[k].classList.add('lit'); await c.sleep(fast ? 120 : 480); tiles[k].classList.remove('lit'); await c.sleep(fast ? 60 : 180); }
+    say.textContent = G.recall; lock(false);
+    let ok = true;
+    for (const k of seq) {
+      const tap = await c.tap(pad, fast ? 1500 : 8000);
+      if (!tap || Number(tap.k) !== k) { ok = false; if (tap) tap.el.classList.add('miss'); break; }
+      tap.el.classList.add('hit'); await c.sleep(fast ? 40 : 160); tap.el.classList.remove('hit');
+    }
+    lock(true);
+    if (ok) { best = Math.max(best, n); n++; fails = 0; say.textContent = G.right; } else { fails++; say.textContent = G.wrong; }
+    await c.sleep(fast ? 150 : 800); tiles.forEach((t) => t.classList.remove('hit', 'miss', 'lit'));
+  }
+  return { raw: { best, rounds }, main: best, points: best * 12, level: best };
+}
+
+// ---------- 10. Память: пары карточек ----------
+async function pairs(c, root, { T, level, fast }) {
+  const G = T.games.pairs, ui = frame(root, G.name);
+  const left = clock(c, ui, fast ? 4000 : 75000);
+  const ICONS = ['🍎', '🚗', '🌙', '⚽', '🎈', '🐟', '🌵', '🔔', '🍋', '🚀', '🎲', '🦋'];
+  const size = (level || 0) >= 8 ? 16 : 12;
+  let found = 0, moves = 0;
+  ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-cards" data-el="cards"></div>`;
+  const box = ui.body.querySelector('[data-el=cards]');
+  while (left() > 0) {
+    const deck = shuffle(shuffle(ICONS).slice(0, size / 2).flatMap((x) => [x, x]));
+    box.innerHTML = deck.map((_, i) => `<button class="gcard" data-k="${i}"></button>`).join('');
+    const cards = [...box.children]; let open = null, matched = 0;
+    while (matched < size / 2 && left() > 0) {
+      ui.count(String(found));
+      const tap = await c.tap(box, left() + 50);
+      if (!tap) break;
+      const i = Number(tap.k); tap.el.textContent = deck[i]; tap.el.classList.add('up'); tap.el.disabled = true;
+      if (open == null) { open = i; continue; }
+      moves++;
+      if (deck[open] === deck[i]) { cards[open].classList.add('hit'); cards[i].classList.add('hit'); matched++; found++; open = null; }
+      else { const a = open; open = null; await c.sleep(fast ? 100 : 650); for (const j of [a, i]) { cards[j].textContent = ''; cards[j].classList.remove('up'); cards[j].disabled = false; } }
+    }
+    if (matched === size / 2) await c.sleep(fast ? 50 : 400);
+  }
+  return { raw: { found, moves }, main: found, points: found * 8, level: found };
+}
+
+// ---------- 11. Внимание: цвет и слово (эффект Струпа) ----------
+async function stroop(c, root, { T, fast }) {
+  const G = T.games.stroop, ui = frame(root, G.name);
+  const left = clock(c, ui, fast ? 4000 : 45000);
+  const INK = { red: '#d92d20', blue: '#2e5bff', green: '#12915a', yellow: '#b98900' }, keys = Object.keys(INK);
+  let right = 0, wrong = 0;
+  ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-big word" data-el="w"></div><div class="g-three four" data-el="ops">${keys.map((k) => `<button class="gbtn word" data-k="${k}">${esc(G.colors[k])}</button>`).join('')}</div>`;
+  const w = ui.body.querySelector('[data-el=w]'), ops = ui.body.querySelector('[data-el=ops]');
+  while (left() > 0) {
+    const ink = pick(keys), word = Math.random() < 0.25 ? ink : pick(keys.filter((k) => k !== ink));
+    w.textContent = G.colors[word]; w.style.color = INK[ink];
+    ui.count(String(right));
+    const tap = await c.tap(ops, left() + 50);
+    if (!tap) break;
+    if (tap.k === ink) { right++; flash(w, 'ok'); } else { wrong++; flash(w, 'bad'); tap.el.classList.add('miss'); await c.sleep(350); tap.el.classList.remove('miss'); }
+  }
+  const net = Math.max(0, right - wrong);
+  return { raw: { right, wrong }, main: net, points: net * 6, level: net };
+}
+
+// ---------- 12. Внимание: где точек больше (на глаз, без счёта) ----------
+async function dots(c, root, { T, fast }) {
+  const G = T.games.dots, ui = frame(root, G.name);
+  const left = clock(c, ui, fast ? 4000 : 45000);
+  let right = 0, wrong = 0;
+  const draw = (n) => {
+    const pts = []; let guard = 0;
+    while (pts.length < n && guard++ < 800) { const x = 9 + rnd(82), y = 9 + rnd(82); if (pts.every((p) => Math.hypot(p[0] - x, p[1] - y) > 11)) pts.push([x, y]); }
+    return { n: pts.length, html: pts.map(([x, y]) => `<i style="left:${x}%;top:${y}%"></i>`).join('') };
+  };
+  ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-two tall" data-el="pair"></div>`;
+  const pair = ui.body.querySelector('[data-el=pair]');
+  while (left() > 0) {
+    const gap = right < 5 ? 3 + rnd(3) : right < 12 ? 2 + rnd(2) : 1 + rnd(2), base = 6 + rnd(11);
+    let a = draw(base), b = draw(Math.random() < 0.5 ? base + gap : Math.max(3, base - gap));
+    while (a.n === b.n) b = draw(a.n + gap);
+    pair.innerHTML = `<button class="gbtn dotbox" data-k="a">${a.html}</button><button class="gbtn dotbox" data-k="b">${b.html}</button>`;
+    ui.count(String(right));
+    const tap = await c.tap(pair, left() + 50);
+    if (!tap) break;
+    if ((tap.k === 'a') === (a.n > b.n)) right++; else { wrong++; tap.el.classList.add('miss'); await c.sleep(300); }
+  }
+  const net = Math.max(0, right - wrong);
+  return { raw: { right, wrong }, main: net, points: net * 6, level: net };
+}
+
+// ---------- 13. Скорость: одинаковые ли два кода ----------
+async function match(c, root, { T, fast }) {
+  const G = T.games.match, ui = frame(root, G.name);
+  const left = clock(c, ui, fast ? 4000 : 45000);
+  const ABC = [...'ABCDEFGHKLMNPRSTUVXZ23456789'];
+  let right = 0, wrong = 0;
+  ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-big codes" data-el="w"></div><div class="g-two" data-el="ops"><button class="gbtn word" data-k="same">${esc(G.same)}</button><button class="gbtn word" data-k="diff">${esc(G.diff)}</button></div>`;
+  const w = ui.body.querySelector('[data-el=w]'), ops = ui.body.querySelector('[data-el=ops]');
+  while (left() > 0) {
+    const len = right < 6 ? 4 : right < 14 ? 5 : 6, a = Array.from({ length: len }, () => pick(ABC)), same = Math.random() < 0.5, b = [...a];
+    if (!same) { const i = rnd(len); let ch = pick(ABC); while (ch === a[i]) ch = pick(ABC); b[i] = ch; }
+    w.innerHTML = `<span>${a.join('')}</span><span>${b.join('')}</span>`;
+    ui.count(String(right));
+    const tap = await c.tap(ops, left() + 50);
+    if (!tap) break;
+    if ((tap.k === 'same') === same) { right++; flash(w, 'ok'); } else { wrong++; flash(w, 'bad'); await c.sleep(350); }
+  }
+  const net = Math.max(0, right - wrong);
+  return { raw: { right, wrong }, main: net, points: net * 5, level: net };
+}
+
+// ---------- 14. Счёт: верно ли решён пример ----------
+async function truth(c, root, { T, fast }) {
+  const G = T.games.truth, ui = frame(root, G.name);
+  const left = clock(c, ui, fast ? 4000 : 45000);
+  let right = 0, wrong = 0;
+  ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-big seq" data-el="ex"></div><div class="g-two" data-el="ops"><button class="gbtn word" data-k="yes">${esc(G.yes)}</button><button class="gbtn word" data-k="no">${esc(G.no)}</button></div>`;
+  const ex = ui.body.querySelector('[data-el=ex]'), ops = ui.body.querySelector('[data-el=ops]');
+  while (left() > 0) {
+    const kind = right < 5 ? rnd(2) : rnd(3); let a, b, v, s;
+    if (kind === 0) { a = 3 + rnd(40); b = 3 + rnd(40); v = a + b; s = `${a} + ${b}`; }
+    else if (kind === 1) { a = 20 + rnd(70); b = 2 + rnd(18); v = a - b; s = `${a} − ${b}`; }
+    else { a = 2 + rnd(9); b = 2 + rnd(9); v = a * b; s = `${a} × ${b}`; }
+    const ok = Math.random() < 0.5, shown = ok ? v : v + pick([-10, -2, -1, 1, 2, 10]);
+    ex.textContent = `${s} = ${shown}`;
+    ui.count(String(right));
+    const tap = await c.tap(ops, left() + 50);
+    if (!tap) break;
+    if ((tap.k === 'yes') === ok) { right++; flash(ex, 'ok'); } else { wrong++; flash(ex, 'bad'); await c.sleep(350); }
+  }
+  const net = Math.max(0, right - wrong);
+  return { raw: { right, wrong }, main: net, points: net * 6, level: net };
+}
+
+// ---------- 15. Счёт: пропущенное число ----------
+async function missing(c, root, { T, fast }) {
+  const G = T.games.missing, ui = frame(root, G.name);
+  const left = clock(c, ui, fast ? 4000 : 60000);
+  let right = 0, wrong = 0;
+  ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-big seq" data-el="ex"></div><div class="g-three four" data-el="ops"></div>`;
+  const ex = ui.body.querySelector('[data-el=ex]'), ops = ui.body.querySelector('[data-el=ops]');
+  while (left() > 0) {
+    const kind = right < 4 ? rnd(2) : rnd(3); let a, b, s, ans;
+    if (kind === 0) { a = 2 + rnd(30); b = 2 + rnd(30); if (Math.random() < 0.5) { ans = a; s = `? + ${b} = ${a + b}`; } else { ans = b; s = `${a} + ? = ${a + b}`; } }
+    else if (kind === 1) { a = 20 + rnd(70); b = 2 + rnd(18); if (Math.random() < 0.5) { ans = b; s = `${a} − ? = ${a - b}`; } else { ans = a; s = `? − ${b} = ${a - b}`; } }
+    else { a = 2 + rnd(9); b = 2 + rnd(9); ans = b; s = `${a} × ? = ${a * b}`; }
+    const offs = shuffle(ans > 3 ? [-3, -2, -1, 1, 2, 3] : [1, 2, 3, 4, 5]).slice(0, 3), opts = shuffle([ans, ...offs.map((o) => ans + o)]);
+    ex.textContent = s;
+    ops.innerHTML = opts.map((o) => `<button class="gbtn num" data-k="${o}">${o}</button>`).join('');
+    ui.count(String(right));
+    const tap = await c.tap(ops, left() + 50);
+    if (!tap) break;
+    if (Number(tap.k) === ans) { right++; flash(ex, 'ok'); } else { wrong++; flash(ex, 'bad'); tap.el.classList.add('miss'); await c.sleep(350); }
+  }
+  const net = Math.max(0, right - wrong);
+  return { raw: { right, wrong }, main: net, points: net * 8, level: net };
+}
+
+const RUN = { grid, nback, flanker, odd, react, bigger, math, series, simon, pairs, stroop, dots, match, truth, missing };
 
 export function play(id, root, opts) {
   const c = control();
