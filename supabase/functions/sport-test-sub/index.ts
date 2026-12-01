@@ -148,6 +148,30 @@ const siteOf = (s: Record<string, any> | null | undefined) => String((s && (s.si
 // Эта же функция выложена второй раз под именем brain-test-sub (её вызывает age-mind.com): там рассылки и восстановление
 // доступа работают только с подписками «Возраста мозга», детские тесты остаются за sport-test-sub.
 const onlyOf = (req: Request) => (new URL(req.url).pathname.includes("brain-test-sub") ? "brain" : "");
+// «Возраст мозга»: покупатель оплатил, но вкладка закрылась до возврата на сайт, и подписки с письмом нет. Общий вебхук оплаты
+// такие заказы сам не активирует, поэтому brain-test-sub находит их по номеру заказа (кончается на «-b»), берёт данные покупки
+// из Paddle и активирует как обычно. Вызывается раз в час (remind) и когда покупатель просит ссылку доступа по email (restore).
+async function brainReconcile(onlyEmail = "") {
+  const since = new Date(Date.now() - 3 * 86400000).toISOString();
+  const { data: orders } = await db.from("sport_test_orders").select("order_ref, provider_txn, paid_at").eq("status", "paid").eq("provider", "paddle")
+    .like("order_ref", "st-%-b").gte("paid_at", since).order("paid_at", { ascending: false }).limit(20);
+  let fixed = 0;
+  for (const o of orders || []) {
+    if (!o.provider_txn || Date.now() - Date.parse(String(o.paid_at)) < 120000) continue; // первые минуты заказ активирует сам браузер
+    const { data: has } = await db.from("sport_test_subscriptions").select("id").eq("order_ref", o.order_ref).maybeSingle();
+    if (has) continue;
+    try {
+      const t = (await paddle(`/transactions/${o.provider_txn}`, "GET"))?.data, cd = t?.custom_data || {};
+      const email = String(cd.st_email || "").trim().toLowerCase();
+      if (cd.st_product !== "brain" || !emailOk(email) || (onlyEmail && email !== onlyEmail)) continue;
+      const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/brain-test-sub`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "activate", email, orderRef: o.order_ref, currency: String(t.currency_code || "USD"), first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0,
+          lang: String(cd.st_lang || "en").slice(0, 2), returnTo: String(cd.st_site || "").slice(0, 300), quiz: { product: "brain", plan: String(cd.st_plan || "").slice(0, 4) } }) });
+      if (r.ok) fixed++; else console.error("brain reconcile", o.order_ref, r.status);
+    } catch (e) { console.error("brain reconcile", o.order_ref, String(e)); }
+  }
+  return fixed;
+}
 const brainDays = (q: unknown) => BRAIN_DAYS[String((q as Record<string, unknown> | null)?.plan || "")] || 28;
 // Письмо после оплаты теста «Возраст мозга»: en, de, fr. Цена, срок, дата продления, ссылка доступа, отмена, гарантия.
 function brainMail(s: Record<string, unknown>, link: string) {
@@ -317,6 +341,7 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from("sport_test_subscriptions").select("*").eq("status", "active").lte("paid_until", soon).gt("paid_until", new Date().toISOString()).limit(200);
       let sent = 0;
       const only = onlyOf(req);
+      const fixed = only === "brain" ? await brainReconcile() : 0;
       for (const s of subs || []) {
         if (only && s.quiz?.product !== only) continue;
         if (isBrain(s) && Number(s.period_days) < 28) continue; // «Возраст мозга», недельный план: без напоминаний
@@ -356,7 +381,7 @@ Deno.serve(async (req) => {
           nurtured++;
         }
       }
-      return json({ ok: true, sent, nurtured });
+      return json({ ok: true, sent, nurtured, fixed });
     }
 
     // «Ребёнка нет рядом»: письмо со ссылкой продолжить тест (ответы анкеты в ссылке). Не больше 3 писем на адрес за сутки
@@ -390,7 +415,9 @@ Deno.serve(async (req) => {
       if (!emailOk(email) || !site) return json({ ok: true });
       let rq = db.from("sport_test_subscriptions").select("*").eq("email", email);
       if (onlyOf(req)) rq = rq.eq("quiz->>product", onlyOf(req)); // brain-test-sub: только подписка «Возраста мозга»
-      const { data: subs } = await rq.order("paid_until", { ascending: false }).limit(1);
+      let { data: subs } = await rq.order("paid_until", { ascending: false }).limit(1);
+      // Подписки нет, но оплата могла пройти: активируем заказ (письмо со ссылкой уйдёт при активации)
+      if (!(subs && subs[0]) && onlyOf(req) === "brain" && (await brainReconcile(email)) > 0) return json({ ok: true });
       const sub = subs && subs[0];
       if (sub && (!sub.last_restore_at || Date.now() - Date.parse(sub.last_restore_at) > 60000)) {
         const token = await issueToken(sub.id);

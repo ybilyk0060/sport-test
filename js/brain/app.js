@@ -357,7 +357,7 @@ function offer(note = '') {
       if (!emailOk(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
       if (btn.disabled) return;
       btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
-      const p = planOf(st.plan), amount = PRICE[p.id], orderId = newOrderId(visitor.sid);
+      const p = planOf(st.plan), amount = PRICE[p.id], orderId = newOrderId(visitor.sid) + '-b'; // «-b» в конце: по нему сервер находит оплаченные заказы этого теста без подписки
       set({ email, orderId, orderAt: Date.now(), payAmount: amount, payPlan: p.id, waiver: needWithdrawal() });
       track('pay_click', { provider: LIVE ? payment.name : 'test', amount, plan: p.id, currency: CUR });
       if (!LIVE) return testPay(orderId);
