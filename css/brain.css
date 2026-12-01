@@ -125,6 +125,9 @@ body.t-brain { font-size: 17px; }
 .b-plan .best { position: absolute; top: -11px; right: 12px; background: var(--ok); color: #fff; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 2px 10px; }
 .b-guar { display: flex; gap: 10px; align-items: flex-start; background: #e9f6ef; color: #145c40; border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.4; font-weight: 600; }
 .b-guar::before { content: "✓"; font-weight: 900; }
+/* У выбранного плана гарантии нет (недельный): спокойная серая плашка без галочки */
+.b-guar.off { background: #f1f3f7; color: #4a5368; font-weight: 500; }
+.b-guar.off::before { content: "i"; font-weight: 700; font-style: normal; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; line-height: 1; }
 .t-brain .fold { background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--line); padding: 0 16px; }
 .t-brain .fold summary { list-style: none; cursor: pointer; padding: 15px 0; font-weight: 700; font-size: 17px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .t-brain .fold summary::-webkit-details-marker { display: none; }

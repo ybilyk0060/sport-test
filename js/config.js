@@ -276,6 +276,7 @@ CONFIG.brain = {
   // Своя копия функции подписки (тот же код, что sport-test-sub, из ветки brain-age): выкладки функции детских тестов её не задевают
   subFn: 'https://hcnlzndlivlojdqmzbgi.supabase.co/functions/v1/brain-test-sub',
   refundDays: 14,
+  guaranteeMinWeeks: 4, // гарантия возврата первого платежа только у планов на 4 и 12 недель; недельный без неё (Юрий, 01.12.2026)
   // Свой пиксель и ключ аналитики для этого сайта (null — как у остальных тестов)
-  support: null, // email поддержки на своём домене; null — общий CONFIG.seller.email
+  support: 'hello@age-mind.com', // email поддержки на своём домене (почта домена пересылается владельцу); null — общий CONFIG.seller.email
 };

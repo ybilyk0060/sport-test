@@ -112,6 +112,8 @@ ok('тексты: в каждом языке есть всё для игр, за
     fr: [/gratuit|offert/, /guéri/, /démence/, /alzheimer/, /(augmente|booste)\S* votre qi/, /cliniquement prouvé/, /scientifiquement prouvé/, /cerveau plus jeune/, /rajeuni/],
     ru: [/бесплатн/, /вылеч|излеч/, /альцгеймер/, /деменци/, /(повыс|увелич|подним)\S* (ваш )?iq/, /клинически доказан/, /научно доказан/, /омоло/, /молод\S+ мозг/],
   };
+  // Гарантия возврата только у планов на 4 и 12 недель: у недельного плана её нет ни на плашке, ни в согласии у кнопки
+  for (const [lang, T] of Object.entries(UI)) { const G = /guarantee|garantie|гаранти/i; assert.notEqual(T.pay.guarantee(true), T.pay.guarantee(false), `${lang}: плашка гарантии не зависит от плана`); assert.ok(G.test(T.pay.instant(true)) && !G.test(T.pay.instant(false)), `${lang}: согласие у кнопки обещает гарантию недельному плану`); }
   for (const [lang, T] of Object.entries(UI)) { assert.ok(BAD[lang], `нет списка запретных слов для ${lang}`); for (const bad of BAD[lang]) assert.ok(!bad.test(text(T)), `${lang} ${bad}`); }
 });
 ok('тексты: каждый словарь повторяет английский ключ в ключ; формы числа; кнопка оплаты названа в мелком тексте', () => {
@@ -138,6 +140,7 @@ ok('цены: у каждой валюты три плана, длиннее —
 {
   const { CONFIG } = await import('../js/config.js');
   const B = CONFIG.brain;
+  assert.equal(B.guaranteeMinWeeks, 4, 'гарантия возврата только у планов от 4 недель');
   // Живой режим включён владельцем 01.12.2026. Раз он включён, у каждой валюты и плана должен стоять id цены Paddle.
   if (B.live) for (const cur of Object.keys(B.prices)) for (const p of B.plans) assert.match(String(B.paddle.prices[cur][p.id]), /^pri_[0-9a-z]{26}$/, `id цены ${cur} ${p.id}`);
   assert.equal(new Set(Object.values(B.paddle.prices).flatMap((x) => Object.values(x))).size, Object.keys(B.prices).length * B.plans.length, 'id цен не повторяются');

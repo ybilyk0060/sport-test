@@ -319,6 +319,8 @@ function offer(note = '') {
   set({ step: 'offer' });
   const P = T.pay, mins = st.mins || 10, [fa, fb] = focusNames();
   const cur = planOf(st.plan), price = PRICE[cur.id];
+  // Гарантия возврата первого платежа — только у планов от guaranteeMinWeeks недель (недельный план без неё)
+  const hasGuar = (p) => p.weeks >= (B.guaranteeMinWeeks || 4);
   const renewAt = Date.now() + cur.weeks * 7 * DAY;
   screen(`${previewBar()}${ageCard(r)}
     <div class="paywall" id="paywall"><h2>${esc(P.h(fa, fb))}</h2><p class="muted">${esc(P.lead(mins))}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
@@ -327,9 +329,9 @@ function offer(note = '') {
     <div class="b-plans" data-el="plans">${B.plans.map((p) => `<button class="b-plan${p.id === cur.id ? ' sel' : ''}" data-act="plan" data-k="${p.id}">${p.best ? `<span class="best">${esc(P.best)}</span>` : ''}<i class="dot"></i><span class="nm"><b>${esc(P.plan(p.weeks))}</b><small>${esc(P.perWeek(money(Math.round((PRICE[p.id] / p.weeks) * 100) / 100)))}</small></span><span class="pr">${esc(money(PRICE[p.id]))}</span></button>`).join('')}</div>
     <div class="price-card no-disc">
       <p class="renew" data-el="renew">${esc(P.renew(money(price), cur.weeks, fmtDate(renewAt)))}</p>
-      <p class="b-guar">${esc(P.guarantee)}</p>
+      <p class="b-guar${hasGuar(cur) ? '' : ' off'}" data-el="guar">${esc(P.guarantee(hasGuar(cur)))}</p>
       <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
-      <p class="fine consent-line" data-el="fine">${esc(P.fine(money(price), cur.weeks))}${needWithdrawal() ? ' ' + esc(P.instant) : ''}</p>
+      <p class="fine consent-line" data-el="fine">${esc(P.fine(money(price), cur.weeks))}${needWithdrawal() ? ' ' + esc(P.instant(hasGuar(cur))) : ''}</p>
       <button class="btn" data-act="pay" data-el="paybtn">${esc(P.cta(money(price)))}</button>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
     <h3>${esc(P.weeksH)}</h3><ol class="b-weeks">${P.weekPlan(fa, fb).map((x, n) => `<li><b>${esc(P.week(n + 1))}</b><span>${esc(x)}</span></li>`).join('')}</ol>
@@ -348,7 +350,8 @@ function offer(note = '') {
       set({ plan: p.id }); track('plan_pick', { plan: p.id, amount: pr, currency: CUR });
       app.querySelectorAll('.b-plan').forEach((x) => x.classList.toggle('sel', x.dataset.k === p.id));
       app.querySelector('[data-el=renew]').textContent = P.renew(money(pr), p.weeks, fmtDate(Date.now() + p.weeks * 7 * DAY));
-      app.querySelector('[data-el=fine]').textContent = P.fine(money(pr), p.weeks) + (needWithdrawal() ? ' ' + P.instant : '');
+      app.querySelector('[data-el=fine]').textContent = P.fine(money(pr), p.weeks) + (needWithdrawal() ? ' ' + P.instant(hasGuar(p)) : '');
+      const g = app.querySelector('[data-el=guar]'); g.textContent = P.guarantee(hasGuar(p)); g.classList.toggle('off', !hasGuar(p));
       app.querySelector('[data-el=paybtn]').textContent = P.cta(money(pr));
       app.querySelector('[data-el=sprice]').textContent = money(pr);
     },

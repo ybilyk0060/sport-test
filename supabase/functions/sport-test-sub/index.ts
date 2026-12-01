@@ -109,10 +109,15 @@ function cancelMail(lang: string, s: Record<string, any>, link: string) {
 
 async function mail(to: string, subject: string, text: string, name = "Kids strengths test") {
   if (!BREVO) return false;
-  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const brain = name === BRAIN_NAME;
+  const send = (from: string, body: string) => fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": BREVO, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: { email: name === BRAIN_NAME ? BRAIN_FROM : FROM, name }, to: [{ email: to }], subject, textContent: text }),
+    body: JSON.stringify({ sender: { email: from, name }, to: [{ email: to }], subject, textContent: body }),
   });
+  // «Возраст мозга» пишет со своего адреса (age-mind.com) и подписывается им же
+  let r = await send(brain ? BRAIN_FROM : FROM, brain ? text.split(FROM).join(BRAIN_FROM) : text);
+  // Если Brevo не принял адрес на age-mind.com (домен или отправитель не подтверждён), письмо уходит с общего адреса, а не теряется
+  if (!r.ok && brain && BRAIN_FROM !== FROM) { console.error("brevo brain sender", r.status, (await r.text()).slice(0, 200)); r = await send(FROM, text); }
   if (!r.ok) { lastMailError = `${r.status} ${(await r.text()).slice(0, 200)}`; console.error("brevo", lastMailError); }
   return r.ok;
 }
@@ -140,7 +145,7 @@ const isMind = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.product === 
 // продление по той же цене. Срок берётся из плана; дальше дату оплаченного периода ведёт вебхук Paddle (billing_period.ends_at).
 const isBrain = (s: Record<string, any>) => !!(s && s.quiz && s.quiz.product === "brain");
 const BRAIN_NAME = "Brain Age Test";
-const BRAIN_FROM = Deno.env.get("BRAIN_TEST_MAIL_FROM") || FROM;
+const BRAIN_FROM = Deno.env.get("BRAIN_TEST_MAIL_FROM") || "hello@age-mind.com"; // домен подтверждён в Brevo 01.12.2026; входящая почта домена пересылается владельцу
 const BRAIN_DAYS: Record<string, number> = { w1: 7, w4: 28, w12: 84 };
 // Адрес сайта подписчика «Возраста мозга» лежит в quiz.site, колонка site у него пустая. Так общая функция sport-test-sub
 // любой версии (в том числе без поддержки этого теста) не пришлёт ему письма детских тестов: её рассылки пропускают строки без site.
@@ -178,16 +183,17 @@ function brainMail(s: Record<string, unknown>, link: string) {
   const L = s.lang === "de" || s.lang === "fr" ? String(s.lang) : "en";
   const price = money(Number(s.regular_amount) || Number(s.first_amount), String(s.currency), L), days = Number(s.period_days) || 28, w = Math.max(1, Math.round(days / 7));
   const date = fmtDate(s.paid_until, L);
+  const guar = days >= 28; // гарантия возврата первого платежа только у планов на 4 и 12 недель (Юрий, 01.12.2026)
   if (L === "de") {
     const per = w === 1 ? "1 Woche" : `${w} Wochen`, every = w === 1 ? "jede Woche" : `alle ${w} Wochen`;
-    return { subject: "Ihr Abo ist aktiv: Gehirnalter-Test", text: `Vielen Dank! Ihr Trainingsplan ist aktiv.\n\nZahlung: ${price} für ${per}.\nDas Abo verlängert sich automatisch für ${price} ${every}, das nächste Mal am ${date}, bis Sie kündigen.\n\nÖffnen Sie Ihr Training auf jedem Gerät:\n${link}\n\nJederzeit kündbar: Link öffnen, dann „Mein Abo“ → „Abo kündigen“, oder über „Verträge hier kündigen“ unten auf der Seite. Danach wird nichts mehr abgebucht, und der Zugang bleibt bis zum Ende des bezahlten Zeitraums.\n\nMit dem Abschluss haben Sie ausdrücklich verlangt, dass der Zugang sofort beginnt; sobald das Training geöffnet ist, erlischt Ihr Widerrufsrecht. Unsere 14-Tage-Geld-zurück-Garantie für die erste Zahlung gilt weiterhin: Antworten Sie einfach auf diese E-Mail.\n\nDer Gehirnalter-Test ist ein Trainingswerkzeug, kein medizinischer Test.\n\nFragen: ${BRAIN_FROM}` };
+    return { subject: "Ihr Abo ist aktiv: Gehirnalter-Test", text: `Vielen Dank! Ihr Trainingsplan ist aktiv.\n\nZahlung: ${price} für ${per}.\nDas Abo verlängert sich automatisch für ${price} ${every}, das nächste Mal am ${date}, bis Sie kündigen.\n\nÖffnen Sie Ihr Training auf jedem Gerät:\n${link}\n\nJederzeit kündbar: Link öffnen, dann „Mein Abo“ → „Abo kündigen“, oder über „Verträge hier kündigen“ unten auf der Seite. Danach wird nichts mehr abgebucht, und der Zugang bleibt bis zum Ende des bezahlten Zeitraums.\n\nMit dem Abschluss haben Sie ausdrücklich verlangt, dass der Zugang sofort beginnt; sobald das Training geöffnet ist, erlischt Ihr Widerrufsrecht.${guar ? " Unsere 14-Tage-Geld-zurück-Garantie für die erste Zahlung gilt weiterhin: Antworten Sie einfach auf diese E-Mail." : ""}\n\nDer Gehirnalter-Test ist ein Trainingswerkzeug, kein medizinischer Test.\n\nFragen: ${BRAIN_FROM}` };
   }
   if (L === "fr") {
     const per = w === 1 ? "1 semaine" : `${w} semaines`, every = w === 1 ? "chaque semaine" : `toutes les ${w} semaines`;
-    return { subject: "Votre abonnement est actif\u00a0: test d’âge cérébral", text: `Merci\u00a0! Votre programme d’entraînement est actif.\n\nPaiement\u00a0: ${price} pour ${per}.\nL’abonnement se renouvelle automatiquement à ${price} ${every}, le prochain renouvellement le ${date}, jusqu’à la résiliation.\n\nOuvrez votre entraînement sur n’importe quel appareil\u00a0:\n${link}\n\nRésiliable à tout moment\u00a0: ouvrez le lien, puis «\u00a0Mon abonnement\u00a0» → «\u00a0Résilier l’abonnement\u00a0», ou utilisez «\u00a0Résilier votre contrat\u00a0» en bas de page. Aucun paiement n’est prélevé ensuite, et l’accès reste ouvert jusqu’à la fin de la période payée.\n\nEn vous abonnant, vous avez demandé l’accès immédiat au contenu\u00a0; dès l’ouverture de l’entraînement, vous renoncez à votre droit de rétractation de 14 jours. Notre garantie satisfait ou remboursé de 14 jours sur le premier paiement reste valable\u00a0: répondez simplement à cet e-mail.\n\nLe test d’âge cérébral est un outil d’entraînement, pas un test médical.\n\nQuestions\u00a0: ${BRAIN_FROM}` };
+    return { subject: "Votre abonnement est actif\u00a0: test d’âge cérébral", text: `Merci\u00a0! Votre programme d’entraînement est actif.\n\nPaiement\u00a0: ${price} pour ${per}.\nL’abonnement se renouvelle automatiquement à ${price} ${every}, le prochain renouvellement le ${date}, jusqu’à la résiliation.\n\nOuvrez votre entraînement sur n’importe quel appareil\u00a0:\n${link}\n\nRésiliable à tout moment\u00a0: ouvrez le lien, puis «\u00a0Mon abonnement\u00a0» → «\u00a0Résilier l’abonnement\u00a0», ou utilisez «\u00a0Résilier votre contrat\u00a0» en bas de page. Aucun paiement n’est prélevé ensuite, et l’accès reste ouvert jusqu’à la fin de la période payée.\n\nEn vous abonnant, vous avez demandé l’accès immédiat au contenu\u00a0; dès l’ouverture de l’entraînement, vous renoncez à votre droit de rétractation de 14 jours.${guar ? " Notre garantie satisfait ou remboursé de 14 jours sur le premier paiement reste valable\u00a0: répondez simplement à cet e-mail." : ""}\n\nLe test d’âge cérébral est un outil d’entraînement, pas un test médical.\n\nQuestions\u00a0: ${BRAIN_FROM}` };
   }
   const per = w === 1 ? "1 week" : `${w} weeks`, every = w === 1 ? "week" : `${w} weeks`;
-  return { subject: "You’re subscribed: Brain Age Test training", text: `Thank you! Your training plan is active.\n\nPayment: ${price} for ${per}.\nIt renews automatically at ${price} every ${every}, next on ${date}, until you cancel.\n\nOpen your training on any device:\n${link}\n\nCancel any time: open the link, then “My subscription” → “Cancel subscription”, or use “Cancel subscription” at the bottom of the page. No further payments are taken after that, and access stays until the end of the paid period.\n\nBy subscribing you asked for access to start immediately; once the training has opened, the 14-day right of withdrawal ends. Our 14-day money-back guarantee on your first payment still applies: just reply to this email.\n\nBrain Age Test is a training tool, not a medical test.\n\nQuestions: ${BRAIN_FROM}` };
+  return { subject: "You’re subscribed: Brain Age Test training", text: `Thank you! Your training plan is active.\n\nPayment: ${price} for ${per}.\nIt renews automatically at ${price} every ${every}, next on ${date}, until you cancel.\n\nOpen your training on any device:\n${link}\n\nCancel any time: open the link, then “My subscription” → “Cancel subscription”, or use “Cancel subscription” at the bottom of the page. No further payments are taken after that, and access stays until the end of the paid period.\n\nBy subscribing you asked for access to start immediately; once the training has opened, the 14-day right of withdrawal ends.${guar ? " Our 14-day money-back guarantee on your first payment still applies: just reply to this email." : ""}\n\nBrain Age Test is a training tool, not a medical test.\n\nQuestions: ${BRAIN_FROM}` };
 }
 function mindMail(kind: "terms" | "once" | "d3" | "d7" | "retest", lang: string, s: Record<string, unknown>, link: string) {
   const L = lang === "de" || lang === "fr" ? lang : "en";
