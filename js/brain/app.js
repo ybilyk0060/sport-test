@@ -81,6 +81,9 @@ const fmtDate = (t) => new Date(t).toLocaleDateString(loc(), { day: 'numeric', m
 const planOf = (id) => B.plans.find((p) => p.id === id) || B.plans.find((p) => p.id === B.defaultPlan);
 // Скидка на первый платёж, пока идёт таймер после первого результата. Срок (st.dealUntil) ставится один раз и не перезапускается.
 const DEAL = B.deal && B.deal.discountId && B.deal.percent > 0 && B.deal.minutes > 0 ? B.deal : null;
+// Вход по низкой цене: первый платёж недельного плана фиксированный (своя скидка Paddle на валюту)
+const INTRO = DEAL && DEAL.intro && DEAL.intro.prices[CUR] && DEAL.intro.discountIds[CUR] ? DEAL.intro : null;
+const isIntro = (id) => !!(INTRO && id === INTRO.plan);
 const dealOn = () => !!(DEAL && st.dealUntil && Date.now() < st.dealUntil);
 const dealPrice = (p) => Math.round((p - Math.round(p * DEAL.percent) / 100) * 100) / 100; // как в Paddle: скидка округляется до цента и вычитается из цены
 const mmss = (ms) => { const n = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
@@ -325,8 +328,9 @@ function offer(note = '') {
   set({ step: 'offer' });
   const P = T.pay, mins = st.mins || 10, [fa, fb] = focusNames();
   const cur = planOf(st.plan), price = PRICE[cur.id];
-  const deal = dealOn(), first = (id) => (deal ? dealPrice(PRICE[id]) : PRICE[id]); // first — сумма первого платежа
-  const dealBox = deal ? `<div class="b-deal" data-el="deal"><span class="t">${esc(P.dealH(DEAL.percent))}</span><b class="b-timer" data-el="timer">${mmss(st.dealUntil - Date.now())}</b><span class="n">${esc(P.dealNote)}</span></div>` : '';
+  const deal = dealOn(), first = (id) => (deal ? (isIntro(id) ? INTRO.prices[CUR] : dealPrice(PRICE[id])) : PRICE[id]); // first — сумма первого платежа
+  const pct = (id) => Math.round((1 - first(id) / PRICE[id]) * 100); // скидка первого платежа в процентах, для плашки
+  const dealBox = deal ? `<div class="b-deal" data-el="deal"><span class="t">${esc(INTRO ? P.introH(money(INTRO.prices[CUR])) : P.dealH(DEAL.percent))}</span><b class="b-timer" data-el="timer">${mmss(st.dealUntil - Date.now())}</b><span class="n">${esc(P.dealNote)}</span></div>` : '';
   // Гарантия возврата первого платежа — только у планов от guaranteeMinWeeks недель (недельный план без неё)
   const hasGuar = (p) => p.weeks >= (B.guaranteeMinWeeks || 4);
   // Один экран: под числом — два навыка и «как считается», ниже план и цена
@@ -351,7 +355,7 @@ function offer(note = '') {
     ${legalLinks()}</div>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
     ${one ? `<button class="link center" data-act="share">${esc(T.result.share)}</button><button class="link center" data-act="again">${esc(T.result.again)}</button>` : `<button class="link center" data-act="back">${esc(T.common.back)}</button>`}
-    <div class="sticky-pay${deal ? ' deal' : ''}" data-el="sticky">${deal ? `<div class="sd"><em>−${DEAL.percent}%</em><b class="b-timer" data-el="stimer">${mmss(st.dealUntil - Date.now())}</b><small><s data-el="sold">${esc(money(price))}</s> <i data-el="sprice">${esc(money(first(cur.id)))}</i></small></div>` : `<span>${esc(P.sticky)}<b data-el="sprice">${esc(money(price))}</b></span>`}<button class="btn" data-act="toprice">${esc(P.stickyBtn)}</button></div>`, {
+    <div class="sticky-pay${deal ? ' deal' : ''}" data-el="sticky">${deal ? `<div class="sd"><em data-el="spct">−${pct(cur.id)}%</em><b class="b-timer" data-el="stimer">${mmss(st.dealUntil - Date.now())}</b><small><s data-el="sold">${esc(money(price))}</s> <i data-el="sprice">${esc(money(first(cur.id)))}</i></small></div>` : `<span>${esc(P.sticky)}<b data-el="sprice">${esc(money(price))}</b></span>`}<button class="btn" data-act="toprice">${esc(P.stickyBtn)}</button></div>`, {
     back: () => result_(),
     build: () => { track('build_start'); set({ step: 'build', b: 0 }); build(); },
     share: () => share(r),
@@ -367,6 +371,7 @@ function offer(note = '') {
       app.querySelector('[data-el=paybtn]').textContent = P.cta(money(first(p.id)));
       app.querySelector('[data-el=sprice]').textContent = money(first(p.id));
       const so = app.querySelector('[data-el=sold]'); if (so) so.textContent = money(pr);
+      const sp = app.querySelector('[data-el=spct]'); if (sp) sp.textContent = `−${pct(p.id)}%`;
     },
     pay: (btn) => {
       const emailEl = app.querySelector('[data-el=email]'), email = emailEl.value.trim();
@@ -380,7 +385,7 @@ function offer(note = '') {
       track('pay_click', { provider: LIVE ? payment.name : 'test', amount, plan: p.id, currency: CUR, deal: deal ? 1 : 0 });
       if (!LIVE) return testPay(orderId);
       const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-      Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: p.id, priceId: IDS[CUR][p.id], ...(deal ? { discountId: DEAL.discountId } : {}), description: T.pay.testPayTitle }))
+      Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: p.id, priceId: IDS[CUR][p.id], ...(deal ? { discountId: isIntro(p.id) ? INTRO.discountIds[CUR] : DEAL.discountId } : {}), description: T.pay.testPayTitle }))
         .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
     },
   }, 'has-sticky');

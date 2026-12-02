@@ -205,3 +205,6 @@ body.t-brain { font-size: 17px; }
 .t-brain .sticky-pay.deal .sd .b-timer { font-size: 30px; line-height: 1.1; }
 .t-brain .sticky-pay.deal .sd small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
 .t-brain .sticky-pay.deal .sd small i { font-style: normal; font-weight: 700; color: var(--ink); }
+
+/* У недельного плана гарантии нет: плашку не показываем вовсе, чтобы не пугать лишним текстом у кнопки (гарантия видна у планов на 4 и 12 недель) */
+.b-guar.off { display: none; }
