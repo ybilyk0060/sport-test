@@ -314,3 +314,9 @@ button.wlink { cursor: pointer; }
 .price-card.p3 .plan3.on { box-shadow: inset 0 0 0 2.5px #5b3fd6; background: #f6f3ff; }
 .price-card.p3 .p3-terms { background: #f4f3f8; }
 .price-card.p3.pick-once .for-sub { display: none; }
+/* 2.12: тип за оплатой — размытая картинка и скрытое название до оплаты */
+.tease .type-art { overflow: hidden; }
+.tease .type-art img { filter: blur(9px) saturate(1.2); transform: scale(1.12); }
+.tease b.hid { filter: blur(4px); user-select: none; letter-spacing: 4px; opacity: .9; }
+.tease-list .locked-li { color: var(--muted); }
+.t-mind .tease-list .locked-li::before { content: "🔒"; background: none; font-size: 15px; line-height: 22px; text-align: center; }
