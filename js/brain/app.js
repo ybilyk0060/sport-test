@@ -250,6 +250,7 @@ function result_() {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return home();
+  if (B.resultOffer) return offer(); // результат и цена одним экраном
   set({ step: 'result' });
   screen(`${ageCard(r)}
     <div class="b-two ph-no-capture"><div><span>${esc(T.result.strongest)}</span><b>${SK_ICON[r.strongest]} ${esc(T.skills[r.strongest])}</b></div><div><span>${esc(T.result.weakest)}</span><b>${SK_ICON[r.weakest]} ${esc(T.skills[r.weakest])}</b></div></div>
@@ -322,7 +323,10 @@ function offer(note = '') {
   // Гарантия возврата первого платежа — только у планов от guaranteeMinWeeks недель (недельный план без неё)
   const hasGuar = (p) => p.weeks >= (B.guaranteeMinWeeks || 4);
   const renewAt = Date.now() + cur.weeks * 7 * DAY;
-  screen(`${previewBar()}${ageCard(r)}
+  // Один экран: под числом — два навыка и «как считается», ниже план и цена
+  const one = !!B.resultOffer;
+  const top = one ? `<div class="b-two ph-no-capture"><div><span>${esc(T.result.strongest)}</span><b>${SK_ICON[r.strongest]} ${esc(T.skills[r.strongest])}</b></div><div><span>${esc(T.result.weakest)}</span><b>${SK_ICON[r.weakest]} ${esc(T.skills[r.weakest])}</b></div></div><details class="fold"><summary>${esc(T.result.how)}</summary><p>${esc(T.result.howP)}</p></details>` : '';
+  screen(`${previewBar()}${ageCard(r)}${top}
     <div class="paywall" id="paywall"><h2>${esc(P.h(fa, fb))}</h2><p class="muted">${esc(P.lead(mins))}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <ul class="points">${P.bullets(mins).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <h3 id="plans">${esc(P.plansH)}</h3>
@@ -334,15 +338,18 @@ function offer(note = '') {
       <p class="fine consent-line" data-el="fine">${esc(P.fine(money(price), cur.weeks))}${needWithdrawal() ? ' ' + esc(P.instant(hasGuar(cur))) : ''}</p>
       <button class="btn" data-act="pay" data-el="paybtn">${esc(P.cta(money(price)))}</button>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
-    <h3>${esc(P.weeksH)}</h3><ol class="b-weeks">${P.weekPlan(fa, fb).map((x, n) => `<li><b>${esc(P.week(n + 1))}</b><span>${esc(x)}</span></li>`).join('')}</ol>
+    <h3>${esc(P.weeksH)}</h3><ol class="b-weeks">${P.weekPlan(fa, fb).map((x, n) => `<li><b>${esc(P.week(n + 1))}</b><span>${esc(x)}</span></li>`).join('')}</ol>${one ? `<button class="link center" data-act="build">${esc(P.tune)}</button>` : ''}
     <h3>${esc(T.result.locked)}</h3>${bars(r, true)}
     ${P.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
     <p class="fine">${esc(T.disclaimer)}</p>
     ${legalLinks()}</div>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
-    <button class="link center" data-act="back">${esc(T.common.back)}</button>
+    ${one ? `<button class="link center" data-act="share">${esc(T.result.share)}</button><button class="link center" data-act="again">${esc(T.result.again)}</button>` : `<button class="link center" data-act="back">${esc(T.common.back)}</button>`}
     <div class="sticky-pay" data-el="sticky"><span>${esc(P.sticky)}<b data-el="sprice">${esc(money(price))}</b></span><button class="btn" data-act="toprice">${esc(P.stickyBtn)}</button></div>`, {
     back: () => result_(),
+    build: () => { track('build_start'); set({ step: 'build', b: 0 }); build(); },
+    share: () => share(r),
+    again: () => retake(),
     restore: () => restore(),
     toprice: () => { track('sticky_click'); const c = app.querySelector('#plans'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     plan: (el) => {
@@ -377,6 +384,7 @@ function offer(note = '') {
     new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc);
     if (!st.priceSeen) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: price, currency: CUR, plan: cur.id }); } } }, { threshold: 0.5 }); io.observe(pc); }
   }
+  if (one && !st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta }); set({ resultShown: true }); }
   if (!st.shown) { track('paywall_shown', { amount: price, currency: CUR, plan: cur.id }); set({ shown: true }); }
 }
 // Предпросмотр: тестовый экран оплаты (настоящих платежей нет, полей карты нет)
