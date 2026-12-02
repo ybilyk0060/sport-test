@@ -140,15 +140,28 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await shot(page, 'result', true);
   check((await page.locator('#paywall').count()) === 1 && /\?\?/.test(await page.locator('.b-age .num').textContent()), 'после теста результат закрыт: вместо числа ??');
   check((await page.locator('.b-bars.locked').count()) === 1, 'разбор навыков закрыт до оплаты');
-  check((await page.locator('.b-plan, [data-el=timer]').count()) === 0, 'на закрытом результате один план, без выбора и таймера');
+  check((await page.locator('.b-plan').count()) === 0, 'на закрытом результате один план, без выбора');
+  const t0 = await page.locator('[data-el=timer]').textContent(), d0 = await dealUntil(page);
+  check(/^1[45]:\d\d$/.test(t0) && d0 > Date.now(), `таймер 15 минут над результатом: ${t0}`);
+  check(/£15\.99/.test(await page.locator('.b-lockprice s').textContent()) && /−75%/.test(await page.locator('.b-lockprice .b-pct').textContent()), 'зачёркнутая обычная цена и скидка −75%');
   check((await page.locator('.b-preview').count()) === 1, 'на экране цены плашка предпросмотра');
   const ctaL = await page.locator('[data-el=paybtn]').textContent(), fineL = await page.locator('[data-el=fine]').textContent();
   check(/^Get my result: £3\.99$/.test(ctaL), `Лондон → фунты, кнопка с ценой первых 4 недель: ${ctaL}`);
   check(/£3\.99 for the first 4 weeks, then £15\.99 every 4 weeks until you cancel/.test(fineL), `у кнопки условие продления: ${fineL.slice(0, 100)}`);
   // перезагрузка возвращает на тот же экран
   await page.reload(); await page.waitForSelector('#paywall');
-  check(/\?\?/.test(await page.locator('.b-age .num').textContent()), 'после перезагрузки снова закрытый результат');
+  check(/\?\?/.test(await page.locator('.b-age .num').textContent()) && (await dealUntil(page)) === d0, 'после перезагрузки снова закрытый результат, таймер не перезапущен');
   await shot(page, 'offer', true);
+  // срок вышел на открытом экране: первые 4 недели по обычной цене, таймера и зачёркнутой цены нет
+  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 3000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await page.reload(); await page.waitForSelector('[data-el=timer]');
+  await page.waitForSelector('[data-el=timer]', { state: 'detached', timeout: 10000 });
+  check(/^Get my result: £15\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && (await page.locator('.b-lockprice s, .sticky-pay').count()) === 0, 'после таймера обычная цена £15.99, без скидки');
+  check(/^£15\.99 every 4 weeks until you cancel/.test(await page.locator('[data-el=fine]').textContent()), 'после таймера условие: £15.99 каждые 4 недели');
+  await shot(page, 'offer-expired', true);
+  // обратно в срок скидки для остальной проверки
+  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 10 * 60000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await page.reload(); await page.waitForSelector('[data-el=timer]');
   await page.locator('[data-el=paybtn]').scrollIntoViewIfNeeded();
   await shot(page, 'offer-price');
   await page.locator('[data-el=paybtn]').click(); // без email
@@ -210,7 +223,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   const { ctx, page } = await newPage('America/New_York', 'en-US');
   await page.goto(base + '?demo=offer');
   await page.waitForSelector('#paywall');
-  check(/\$4\.99/.test(await page.locator('[data-el=paybtn]').textContent()) && /\$19\.99 every 4 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'Нью-Йорк → доллары: $4.99, затем $19.99 каждые 4 недели');
+  check(/\$19\.99/.test(await page.locator('[data-el=paybtn]').textContent()) && /\$19\.99 every 4 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'Нью-Йорк → доллары; без срока скидки $19.99 каждые 4 недели');
   await page.goto(base + '?demo=paid&day=9&fast=1');
   await page.waitForSelector('.b-streak');
   check((await page.locator('[data-act=retest]').count()) === 1, 'на 9-й день доступен повторный тест');

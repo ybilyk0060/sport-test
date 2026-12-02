@@ -104,6 +104,8 @@ body.t-brain { font-size: 17px; }
 .b-lockprice { display: grid; justify-items: center; gap: 2px; margin-bottom: 10px; }
 .b-lockprice b { font-size: 34px; font-weight: 800; line-height: 1.1; }
 .b-lockprice span { font-size: 15px; color: var(--muted); }
+.b-lockprice s { font-size: 18px; color: var(--muted); }
+.b-lockprice .b-pct { font-style: normal; font-weight: 800; font-size: 14px; color: #fff; background: #e5484d; border-radius: 999px; padding: 3px 10px; }
 .b-bars.locked .b-bar i b { background: #b9c0d6; filter: blur(4px); }
 .b-bars.locked .b-bar em { filter: blur(5px); color: var(--muted); }
 .b-lock { text-align: center; font-size: 14px; color: var(--muted); }

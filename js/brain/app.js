@@ -416,16 +416,20 @@ function offer(note = '') {
 // Закрытый результат: число и разбор скрыты (настоящие значения в разметку не попадают), одна кнопка с ценой,
 // условие продления строкой под кнопкой — до оплаты. После оплаты открывается кабинет: возраст мозга, навыки, тренировка дня.
 function paywall(note = '') {
-  const r = st.result, L = T.lock, P = T.pay, plan = planOf(PW.plan), first = PW.prices[CUR], regular = PRICE[plan.id];
+  // Цена первых 4 недель со скидкой — только пока идёт таймер (15 минут от первого результата, не перезапускается).
+  // После срока первые 4 недели стоят обычную цену плана (решение Юрия 02.12.2026, вечер).
+  const r = st.result, L = T.lock, P = T.pay, plan = planOf(PW.plan), regular = PRICE[plan.id], deal = dealOn(), first = deal ? PW.prices[CUR] : regular;
+  const pct = Math.round((1 - PW.prices[CUR] / regular) * 100);
   set({ step: 'offer', plan: plan.id, mins: st.mins || 5 }); // на экране обещаны 5 минут в день; минуты меняются в кабинете
-  screen(`${previewBar()}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.ready)}</span></div>
+  const dealBox = deal ? `<div class="b-deal" data-el="deal"><span class="t">${esc(L.dealH(pct))}</span><b class="b-timer" data-el="timer">${mmss(st.dealUntil - Date.now())}</b><span class="n">${esc(P.dealNote)}</span></div>` : '';
+  screen(`${previewBar()}${dealBox}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.ready)}</span></div>
     <div class="paywall" id="paywall"><h2>${esc(L.h)}</h2><p class="muted">${esc(L.lead)}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <ul class="points">${L.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="price-card no-disc" data-el="plans">
-      <div class="b-lockprice"><b>${esc(money(first))}</b><span>${esc(L.priceNote)}</span></div>
+      <div class="b-lockprice">${deal ? `<em class="b-pct">−${pct}%</em><s>${esc(money(regular))}</s>` : ''}<b>${esc(money(first))}</b><span>${esc(deal ? L.priceNote : L.priceNoteReg)}</span></div>
       <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
       <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first)))}</button>
-      <p class="fine consent-line" data-el="fine">${esc(L.fine(money(first), money(regular)))}${needWithdrawal() ? ' ' + esc(P.instant(true)) : ''}</p>
+      <p class="fine consent-line" data-el="fine">${esc(deal ? L.fine(money(first), money(regular)) : L.fineReg(money(regular)))}${needWithdrawal() ? ' ' + esc(P.instant(true)) : ''}</p>
       <p class="small center">${esc(L.guarantee)}</p>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
     <h3>${esc(T.result.locked)}</h3>${bars(r, true)}
@@ -434,29 +438,44 @@ function paywall(note = '') {
     <p class="fine">${esc(T.disclaimer)}</p>
     ${legalLinks()}</div>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
-    <button class="link center" data-act="again">${esc(T.result.again)}</button>`, {
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>
+    ${deal ? `<div class="sticky-pay deal" data-el="sticky"><div class="sd"><em>−${pct}%</em><b class="b-timer" data-el="stimer">${mmss(st.dealUntil - Date.now())}</b><small><s>${esc(money(regular))}</s> <i>${esc(money(first))}</i></small></div><button class="btn" data-act="toprice">${esc(L.stickyBtn)}</button></div>` : ''}`, {
     again: () => retake(),
     restore: () => restore(),
+    toprice: () => { track('sticky_click'); const c = app.querySelector('[data-el=plans]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
     pay: (btn) => {
       const emailEl = app.querySelector('[data-el=email]'), email = emailEl.value.trim();
       if (!emailOk(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
       if (btn.disabled) return;
+      // Срок скидки вышел, пока экран был открыт: показываем обычную цену и не берём деньги по устаревшей
+      if (deal && !dealOn()) { offer(); toast(P.dealOver); return; }
       btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
       const orderId = newOrderId(visitor.sid) + '-b';
       set({ email, orderId, orderAt: Date.now(), payAmount: first, payRegular: regular, payPlan: plan.id, waiver: needWithdrawal() });
-      track('pay_click', { provider: LIVE ? payment.name : 'test', amount: first, plan: plan.id, currency: CUR, paywall: 1 });
+      track('pay_click', { provider: LIVE ? payment.name : 'test', amount: first, plan: plan.id, currency: CUR, paywall: 1, deal: deal ? 1 : 0 });
       if (!LIVE) return testPay(orderId);
       const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-      Promise.resolve(payment.startCheckout({ orderId, amount: first, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], discountId: PW.discountIds[CUR], description: T.pay.testPayTitle }))
+      Promise.resolve(payment.startCheckout({ orderId, amount: first, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], ...(deal ? { discountId: PW.discountIds[CUR] } : {}), description: T.pay.testPayTitle }))
         .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
     },
-  });
+  }, deal ? 'has-sticky' : '');
   const emailEl = app.querySelector('[data-el=email]');
   emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   const pc = app.querySelector('[data-el=plans]');
-  if (pc && !st.priceSeen && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, plan: plan.id, paywall: 1 }); } } }, { threshold: 0.5 }); io.observe(pc); }
+  const sticky = app.querySelector('[data-el=sticky]');
+  if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc); // плашка с таймером видна, пока цена ниже экрана
+  if (pc && !st.priceSeen && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, plan: plan.id, paywall: 1, deal: deal ? 1 : 0 }); } } }, { threshold: 0.5 }); io.observe(pc); }
+  if (deal) {
+    const tEl = app.querySelector('[data-el=timer]'), sEl = app.querySelector('[data-el=stimer]');
+    const tick = setInterval(() => {
+      if (!tEl || !tEl.isConnected) return clearInterval(tick);
+      const left = st.dealUntil - Date.now();
+      if (left <= 0) { clearInterval(tick); track('deal_expired'); return offer(); }
+      const v = mmss(left); tEl.textContent = v; if (sEl) sEl.textContent = v;
+    }, 500);
+  }
   if (!st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta, locked: 1 }); set({ resultShown: true }); }
-  if (!st.shown) { track('paywall_shown', { amount: first, currency: CUR, plan: plan.id, paywall: 1 }); set({ shown: true }); }
+  if (!st.shown) { track('paywall_shown', { amount: first, currency: CUR, plan: plan.id, paywall: 1, deal: deal ? 1 : 0 }); set({ shown: true }); }
 }
 // Предпросмотр: тестовый экран оплаты (настоящих платежей нет, полей карты нет)
 function testPay(orderId) {
