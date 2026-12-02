@@ -18,7 +18,10 @@ const SECRET = Deno.env.get("PADDLE_WEBHOOK_SECRET") || "";
 const ENV = Deno.env.get("PADDLE_ENV") || "sandbox";
 const PERIOD_DAYS = 30;
 // Разовая покупка теста мышления (30.11, A/B): цены без подписки. План определяется по цене в оплате Paddle, а не по данным из браузера.
-const ONCE_PRICES = ["pri_01m8nxc8vyyrm42sse5n29t0cs", "pri_01m8nxdq3tynf8qg2pz9cgy006"];
+const ONCE_PRICES = ["pri_01m8nxc8vyyrm42sse5n29t0cs", "pri_01m8nxdq3tynf8qg2pz9cgy006",
+  // «Возраст мозга» (02.12): разовая покупка полного результата, USD/GBP/EUR/AUD/CAD/NZD (вторая строка — цены первой версии 2.99, не используются)
+  "pri_01m8vyg2dg3j1qf7cxsj4e33a6", "pri_01m8vyg8cxv1j6gndkp96e2f9t", "pri_01m8vyh0pbzxt5t9yvf4kjw22n", "pri_01m8vyh7808rhm373r13a00rpn", "pri_01m8vyhdra2y0vd556dba782g9", "pri_01m8vyhtp11259f8v656s55ca9",
+  "pri_01m8vy9xvntzk6jfkhjf7p5sah", "pri_01m8vyamgmsv54rfd2jx0xbxdr", "pri_01m8vybb4ztmcyhbb5hvkeywte", "pri_01m8vyc7cfmxcbw585v27s440s", "pri_01m8vycngwd0km0v1sa1bbqmtx", "pri_01m8vyd3drw2cy11wyaa61r75p"];
 const isOncePay = (d: Record<string, any>) => !d.subscription_id && Array.isArray(d.items) && d.items.some((i: any) => ONCE_PRICES.includes(String(i?.price?.id || i?.price_id || "")));
 // Почта покупателя из Paddle (тест мышления не спрашивает email до оплаты): GET /customers/{id}, ключ PADDLE_API_KEY
 async function customerEmail(id: string): Promise<string> {

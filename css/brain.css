@@ -100,6 +100,10 @@ body.t-brain { font-size: 17px; }
 .b-bar i b { display: block; height: 100%; border-radius: 14px; background: var(--accent); }
 .b-bar em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .b-bars.locked { position: relative; }
+.b-age-lock .num .q { letter-spacing: .02em; opacity: .9; }
+.b-lockprice { display: grid; justify-items: center; gap: 2px; margin-bottom: 10px; }
+.b-lockprice b { font-size: 34px; font-weight: 800; line-height: 1.1; }
+.b-lockprice span { font-size: 15px; color: var(--muted); }
 .b-bars.locked .b-bar i b { background: #b9c0d6; filter: blur(4px); }
 .b-bars.locked .b-bar em { filter: blur(5px); color: var(--muted); }
 .b-lock { text-align: center; font-size: 14px; color: var(--muted); }

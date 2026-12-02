@@ -83,6 +83,8 @@ const planOf = (id) => B.plans.find((p) => p.id === id) || B.plans.find((p) => p
 const DEAL = B.deal && B.deal.discountId && B.deal.percent > 0 && B.deal.minutes > 0 ? B.deal : null;
 // Вход по низкой цене: первый платёж недельного плана фиксированный (своя скидка Paddle на валюту)
 const INTRO = DEAL && DEAL.intro && DEAL.intro.prices[CUR] && DEAL.intro.discountIds[CUR] ? DEAL.intro : null;
+// Закрытый результат: первые 4 недели по низкой цене, дальше обычная цена плана (CONFIG.brain.paywall). Нет цены или скидки для валюты — прежний экран
+const PW = B.paywall && B.paywall.prices && B.paywall.prices[CUR] && B.paywall.discountIds && B.paywall.discountIds[CUR] && IDS[CUR] && IDS[CUR][B.paywall.plan] ? B.paywall : null;
 const isIntro = (id) => !!(INTRO && id === INTRO.plan);
 const dealOn = () => !!(DEAL && st.dealUntil && Date.now() < st.dealUntil);
 const dealPrice = (p) => Math.round((p - Math.round(p * DEAL.percent) / 100) * 100) / 100; // как в Paddle: скидка округляется до цента и вычитается из цены
@@ -325,6 +327,7 @@ function offer(note = '') {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return home();
+  if (PW) return paywall(note);
   set({ step: 'offer' });
   const P = T.pay, mins = st.mins || 10, [fa, fb] = focusNames();
   const cur = planOf(st.plan), price = PRICE[cur.id];
@@ -409,6 +412,51 @@ function offer(note = '') {
   }
   if (one && !st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta }); set({ resultShown: true }); }
   if (!st.shown) { track('paywall_shown', { amount: first(cur.id), currency: CUR, plan: cur.id, deal: deal ? 1 : 0 }); set({ shown: true }); }
+}
+// Закрытый результат: число и разбор скрыты (настоящие значения в разметку не попадают), одна кнопка с ценой,
+// условие продления строкой под кнопкой — до оплаты. После оплаты открывается кабинет: возраст мозга, навыки, тренировка дня.
+function paywall(note = '') {
+  const r = st.result, L = T.lock, P = T.pay, plan = planOf(PW.plan), first = PW.prices[CUR], regular = PRICE[plan.id];
+  set({ step: 'offer', plan: plan.id, mins: st.mins || 5 }); // на экране обещаны 5 минут в день; минуты меняются в кабинете
+  screen(`${previewBar()}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.ready)}</span></div>
+    <div class="paywall" id="paywall"><h2>${esc(L.h)}</h2><p class="muted">${esc(L.lead)}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
+    <ul class="points">${L.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="price-card no-disc" data-el="plans">
+      <div class="b-lockprice"><b>${esc(money(first))}</b><span>${esc(L.priceNote)}</span></div>
+      <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
+      <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first)))}</button>
+      <p class="fine consent-line" data-el="fine">${esc(L.fine(money(first), money(regular)))}${needWithdrawal() ? ' ' + esc(P.instant(true)) : ''}</p>
+      <p class="small center">${esc(L.guarantee)}</p>
+      <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
+    <h3>${esc(T.result.locked)}</h3>${bars(r, true)}
+    <h3>${esc(P.weeksH)}</h3><ol class="b-weeks">${P.weekPlan(...focusNames()).map((x, n) => `<li><b>${esc(P.week(n + 1))}</b><span>${esc(x)}</span></li>`).join('')}</ol>
+    ${L.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
+    <p class="fine">${esc(T.disclaimer)}</p>
+    ${legalLinks()}</div>
+    <button class="link center" data-act="restore">${esc(P.restore)}</button>
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>`, {
+    again: () => retake(),
+    restore: () => restore(),
+    pay: (btn) => {
+      const emailEl = app.querySelector('[data-el=email]'), email = emailEl.value.trim();
+      if (!emailOk(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
+      if (btn.disabled) return;
+      btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
+      const orderId = newOrderId(visitor.sid) + '-b';
+      set({ email, orderId, orderAt: Date.now(), payAmount: first, payRegular: regular, payPlan: plan.id, waiver: needWithdrawal() });
+      track('pay_click', { provider: LIVE ? payment.name : 'test', amount: first, plan: plan.id, currency: CUR, paywall: 1 });
+      if (!LIVE) return testPay(orderId);
+      const ret = new URL(location.href); ret.search = ''; ret.hash = '';
+      Promise.resolve(payment.startCheckout({ orderId, amount: first, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], discountId: PW.discountIds[CUR], description: T.pay.testPayTitle }))
+        .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
+    },
+  });
+  const emailEl = app.querySelector('[data-el=email]');
+  emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
+  const pc = app.querySelector('[data-el=plans]');
+  if (pc && !st.priceSeen && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, plan: plan.id, paywall: 1 }); } } }, { threshold: 0.5 }); io.observe(pc); }
+  if (!st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta, locked: 1 }); set({ resultShown: true }); }
+  if (!st.shown) { track('paywall_shown', { amount: first, currency: CUR, plan: plan.id, paywall: 1 }); set({ shown: true }); }
 }
 // Предпросмотр: тестовый экран оплаты (настоящих платежей нет, полей карты нет)
 function testPay(orderId) {
