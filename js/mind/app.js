@@ -4,16 +4,16 @@
 // Имя ребёнка никуда не отправляется: оно остаётся в localStorage и подставляется в текст на устройстве.
 // События аналитики идут с префиксом mind_ (воронка теста спорта не смешивается), см. analytics.js.
 
-import { CONFIG } from '../config.js?v=c12910b-mx4rbyg2';
-import { payment, newOrderId, loadPaddle } from '../payment.js?v=c12910b-mx4rbyg2';
-import { track as trackRaw, state as visitor } from '../store.js?v=c12910b-mx4rbyg2';
-import { initConsent, sendLead, screenView } from '../analytics.js?v=c12910b-mx4rbyg2';
-import * as subapi from '../subapi.js?v=c12910b-mx4rbyg2';
-import { UI } from './texts.js?v=c12910b-mx4rbyg2';
-import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=c12910b-mx4rbyg2';
-import { X } from './extra.js?v=c12910b-mx4rbyg2';
-import { B } from './beta.js?v=c12910b-mx4rbyg2';
-import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=c12910b-mx4rbyg2';
+import { CONFIG } from '../config.js?v=1b51b99-mx5w7c4r';
+import { payment, newOrderId, loadPaddle } from '../payment.js?v=1b51b99-mx5w7c4r';
+import { track as trackRaw, state as visitor } from '../store.js?v=1b51b99-mx5w7c4r';
+import { initConsent, sendLead, screenView } from '../analytics.js?v=1b51b99-mx5w7c4r';
+import * as subapi from '../subapi.js?v=1b51b99-mx5w7c4r';
+import { UI } from './texts.js?v=1b51b99-mx5w7c4r';
+import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=1b51b99-mx5w7c4r';
+import { X } from './extra.js?v=1b51b99-mx5w7c4r';
+import { B } from './beta.js?v=1b51b99-mx5w7c4r';
+import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=1b51b99-mx5w7c4r';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -46,7 +46,7 @@ const LANG = pickLang();
 const T = UI[LANG];
 const XT = X[LANG];
 const BT = B[LANG];
-const loadData = () => (LANG === 'de' ? import('./data-de.js?v=c12910b-mx4rbyg2') : LANG === 'fr' ? import('./data-fr.js?v=c12910b-mx4rbyg2') : LANG === 'ru' ? import('./data-ru.js?v=c12910b-mx4rbyg2') : import('./data-en.js?v=c12910b-mx4rbyg2')).then((m) => m.default);
+const loadData = () => (LANG === 'de' ? import('./data-de.js?v=1b51b99-mx5w7c4r') : LANG === 'fr' ? import('./data-fr.js?v=1b51b99-mx5w7c4r') : LANG === 'ru' ? import('./data-ru.js?v=1b51b99-mx5w7c4r') : import('./data-en.js?v=1b51b99-mx5w7c4r')).then((m) => m.default);
 let D = null;
 
 // --- Валюта и цены: en → USD, de и fr → EUR. Проверка: ?cur=USD|EUR ---
@@ -55,7 +55,7 @@ const CUR = Object.hasOwn(SUB.prices, params.get('cur') || '') && params.get('cu
 const PRICE = SUB.prices[CUR];
 // Три плана 1/4/12 недель (1.12): цены, условия и кнопка из CONFIG.plans; таймер и колесо выключены флагами там же
 const PL = CONFIG.plans && CONFIG.plans.on ? CONFIG.plans : null;
-const planNow = () => (st.plan3 === 'once' && (ONCE || BETA) ? 'once' : pickId(PL, st.plan3));
+const planNow = () => (st.plan3 === 'once' && (ONCE || BETA) ? 'once' : pickId({ ...PL, default: PL.defaultMind || PL.default }, st.plan3)); // 2.12: по умолчанию недельный план
 // Колесо цены: на живом сайте включается только когда в Paddle заведены скидки под каждую цену колеса (config: prices[CUR].wheel = { '12.99': 'dsc_…' })
 const WHEEL_IDS = (CONFIG.paddleCheckout && CONFIG.paddleCheckout.prices[CUR] && CONFIG.paddleCheckout.prices[CUR].wheel) || null;
 const OFFER_MIN = 15;
@@ -466,10 +466,10 @@ function resultBeta(note = '') {
     <div class="paywall" id="paywall"><h2>${esc(BT.planTitle(typeName(r.primary)))}</h2>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <p class="muted">${esc(BT.planSub(BT.mins[st.mins ?? 1], BT.whenIn[st.when ?? 2]))}</p>
     <div class="unlock"><b class="unlock-h">🔓 ${esc(BT.insideTitle)}</b><div class="unlock-grid">${BT.inside.map((x, n) => `<div class="unlock-tile${n === BT.inside.length - 1 ? ' wide' : ''}"><i aria-hidden="true">${['💬', '📊', '🎯', '🚀', '🗓️'][n] || '✅'}</i><span>${esc(x)}</span></div>`).join('')}</div></div>
+    ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
+    <ol class="plan weeks ph-no-capture"><li>${esc(plan[0])}</li>${plan.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ol>
     ${PL ? priceCard3(pid, P) : oldCard()}
     ${worries.length ? `<div class="cover"><b class="pv-title">${esc(BT.coverTitle(worries.length))}</b><ul class="points checks-list">${worries.map((k) => `<li><span><b>${esc(BT.worries[k])}.</b> ${esc(BT.cover[k])}.</span></li>`).join('')}</ul></div>` : ''}
-    <ol class="plan weeks ph-no-capture"><li>${esc(plan[0])}</li>${plan.slice(1).map((x) => `<li class="blur" aria-hidden="true">${esc(x)}</li>`).join('')}</ol>
-    ${card ? `<div class="day1 ph-no-capture"><span class="tag">${esc(BT.day1)}</span><b>${esc(card.art)} ${esc(card.title)}</b><p>${esc(card.task[ageR] || '')}</p><p class="small muted">${esc(card.why || '')}</p><p class="small center muted">🔒 ${esc(BT.dayLocked)}</p></div>` : ''}
     <div class="nl ph-no-capture"><div class="nl-now"><b class="nl-h">${esc(BT.nowTitle)}</b><ul>${BT.now.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
       <div class="nl-arrow" aria-hidden="true">↓</div>
       <div class="nl-later"><b class="nl-h">✨ ${esc(BT.laterTitle)}</b><ul>${BT.later.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>

@@ -20,9 +20,10 @@ for (const cur of CURS) {
   assert.equal(l.length, 3, cur);
   for (const p of l) { assert.equal(p.days, p.weeks * 7); assert.ok(p.first < p.regular, `${cur} ${p.id}: первый период дешевле обычного`); checks++; }
   for (let i = 1; i < l.length; i++) {
-    assert.ok(l[i].perWeekFirst < l[i - 1].perWeekFirst, `${cur}: неделя в первом периоде ${l[i].id} дешевле ${l[i - 1].id}`);
+    // 2.12 Юрий: первая неделя недельного плана — входная цена 2.99 (дешевле недели 4-недельного плана); для остальных правило «длиннее — дешевле» в силе
+    if (l[i - 1].id !== 'w1') assert.ok(l[i].perWeekFirst < l[i - 1].perWeekFirst, `${cur}: неделя в первом периоде ${l[i].id} дешевле ${l[i - 1].id}`);
     assert.ok(l[i].perWeekRegular < l[i - 1].perWeekRegular, `${cur}: неделя по обычной цене ${l[i].id} дешевле ${l[i - 1].id}`);
-    assert.ok(l[i].perDay <= l[i - 1].perDay, `${cur}: цена за день`);
+    if (l[i - 1].id !== 'w1') assert.ok(l[i].perDay <= l[i - 1].perDay, `${cur}: цена за день`);
     checks += 3;
   }
 }

@@ -18,7 +18,7 @@ export const planById = (cfg, cur, id) => plansFor(cfg, cur).find((p) => p.id ==
 export const pickId = (cfg, id) => (cfg.list.some((p) => p.id === id) ? id : cfg.default);
 // Строка сравнения под планами: 12 недель одним планом против тех же 12 недель по 4 (первые 4 недели + 2 × обычная цена 4 недель)
 export function compare(cfg, cur) {
-  const long = plansFor(cfg, cur).at(-1), base = planById(cfg, cur, cfg.default);
+  const long = plansFor(cfg, cur).at(-1), base = planById(cfg, cur, cfg.compareBase || cfg.default);
   if (!long || !base || long.id === base.id || long.weeks % base.weeks) return null;
   const n = long.weeks / base.weeks;
   return { long, base, total: round2(base.first + (n - 1) * base.regular) };

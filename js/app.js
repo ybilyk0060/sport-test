@@ -1,26 +1,26 @@
 // Главный файл: путь пользователя от первого экрана до полного отчёта.
 
-import { T } from './i18n/index.js?v=c12910b-mx4rbyg2';
-import { CONFIG } from './config.js?v=c12910b-mx4rbyg2';
-import { money, PRICE, CUR, fmtDate, } from './locale.js?v=c12910b-mx4rbyg2';
-import { LANG, LOCALES } from './i18n/index.js?v=c12910b-mx4rbyg2';
-import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=c12910b-mx4rbyg2';
-import { detectEnv } from './env.js?v=c12910b-mx4rbyg2';
-import { prefetchPose, preloadPose } from './pose.js?v=c12910b-mx4rbyg2';
-import { unlockAudio } from './audio.js?v=c12910b-mx4rbyg2';
-import { toast } from './toast.js?v=c12910b-mx4rbyg2';
-import { landingHtml, esc } from './landing-html.js?v=c12910b-mx4rbyg2';
-import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=c12910b-mx4rbyg2';
-import { payment, newOrderId, loadPaddle } from './payment.js?v=c12910b-mx4rbyg2';
-import { ART } from './art.js?v=c12910b-mx4rbyg2';
-import { initDebug } from './debug.js?v=c12910b-mx4rbyg2';
-import { initConsent, sendLead } from './analytics.js?v=c12910b-mx4rbyg2';
-import * as subapi from './subapi.js?v=c12910b-mx4rbyg2';
-import { planById } from './plans.js?v=c12910b-mx4rbyg2';
-import { drawShareCard } from './sharecard.js?v=c12910b-mx4rbyg2';
-import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=c12910b-mx4rbyg2';
-import * as FT_EN from './beta/texts-en.js?v=c12910b-mx4rbyg2';
-import * as FT_DE from './beta/texts-de.js?v=c12910b-mx4rbyg2';
+import { T } from './i18n/index.js?v=1b51b99-mx5w7c4r';
+import { CONFIG } from './config.js?v=1b51b99-mx5w7c4r';
+import { money, PRICE, CUR, fmtDate, } from './locale.js?v=1b51b99-mx5w7c4r';
+import { LANG, LOCALES } from './i18n/index.js?v=1b51b99-mx5w7c4r';
+import { state, setState, resetState, track, importHandoff, exportHandoff, store } from './store.js?v=1b51b99-mx5w7c4r';
+import { detectEnv } from './env.js?v=1b51b99-mx5w7c4r';
+import { prefetchPose, preloadPose } from './pose.js?v=1b51b99-mx5w7c4r';
+import { unlockAudio } from './audio.js?v=1b51b99-mx5w7c4r';
+import { toast } from './toast.js?v=1b51b99-mx5w7c4r';
+import { landingHtml, esc } from './landing-html.js?v=1b51b99-mx5w7c4r';
+import { buildReport, QUALITIES, qualitiesOf, bodyBuild } from './scoring.js?v=1b51b99-mx5w7c4r';
+import { payment, newOrderId, loadPaddle } from './payment.js?v=1b51b99-mx5w7c4r';
+import { ART } from './art.js?v=1b51b99-mx5w7c4r';
+import { initDebug } from './debug.js?v=1b51b99-mx5w7c4r';
+import { initConsent, sendLead } from './analytics.js?v=1b51b99-mx5w7c4r';
+import * as subapi from './subapi.js?v=1b51b99-mx5w7c4r';
+import { planById } from './plans.js?v=1b51b99-mx5w7c4r';
+import { drawShareCard } from './sharecard.js?v=1b51b99-mx5w7c4r';
+import { buildProgram, nextWorkout, currentMonth, WEEKS, PER_WEEK } from './program.js?v=1b51b99-mx5w7c4r';
+import * as FT_EN from './beta/texts-en.js?v=1b51b99-mx5w7c4r';
+import * as FT_DE from './beta/texts-de.js?v=1b51b99-mx5w7c4r';
 
 const env = detectEnv();
 const app = document.getElementById('app');
@@ -39,7 +39,7 @@ const DAY = 86400000;
 // не нужен. Грузим его после нажатия Start, пока родитель отвечает на вопросы (замер 28.11: первый экран 1,2–3,6 с).
 let stageMod = null, stageLoading = null;
 function loadStage() {
-  if (!stageLoading) stageLoading = import('./stage.js?v=c12910b-mx4rbyg2').then((m) => (stageMod = m)).catch((e) => { stageLoading = null; throw e; });
+  if (!stageLoading) stageLoading = import('./stage.js?v=1b51b99-mx5w7c4r').then((m) => (stageMod = m)).catch((e) => { stageLoading = null; throw e; });
   return stageLoading;
 }
 // Запуск экрана камеры. Если код уже загружен — сразу, в том же нажатии (звук и камера на iPhone требуют жеста);

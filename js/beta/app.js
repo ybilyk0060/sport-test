@@ -6,16 +6,16 @@
 //   основной сайт — те же экраны + аналитика и пиксели (js/analytics.js), настоящая оплата Paddle (js/payment.js);
 //                   после оплаты работает прежняя программа (js/app.js): проверка оплаты, подписка, отчёт, тренировки.
 // Не переносим из чужих воронок: счётчики «купили за час», выдуманные отзывы, колесо с заданным исходом.
-import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js?v=c12910b-mx4rbyg2';
-import { profile, refine } from './scoring.js?v=c12910b-mx4rbyg2';
-import { LIVE, LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js?v=c12910b-mx4rbyg2';
-import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js?v=c12910b-mx4rbyg2';
-import { funnelLanding } from './landing.js?v=c12910b-mx4rbyg2';
-import { CONFIG as CFG } from '../config.js?v=c12910b-mx4rbyg2';
-import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=c12910b-mx4rbyg2';
+import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js?v=1b51b99-mx5w7c4r';
+import { profile, refine } from './scoring.js?v=1b51b99-mx5w7c4r';
+import { LIVE, LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js?v=1b51b99-mx5w7c4r';
+import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js?v=1b51b99-mx5w7c4r';
+import { funnelLanding } from './landing.js?v=1b51b99-mx5w7c4r';
+import { CONFIG as CFG } from '../config.js?v=1b51b99-mx5w7c4r';
+import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=1b51b99-mx5w7c4r';
 
 // Основной сайт: модули действующего теста (аналитика, состояние, оплата, тексты оплаты и юридические ссылки)
-const LV = LIVE ? await Promise.all([import('../store.js?v=c12910b-mx4rbyg2'), import('../analytics.js?v=c12910b-mx4rbyg2'), import('../payment.js?v=c12910b-mx4rbyg2'), import('../config.js?v=c12910b-mx4rbyg2'), import('../i18n/index.js?v=c12910b-mx4rbyg2')])
+const LV = LIVE ? await Promise.all([import('../store.js?v=1b51b99-mx5w7c4r'), import('../analytics.js?v=1b51b99-mx5w7c4r'), import('../payment.js?v=1b51b99-mx5w7c4r'), import('../config.js?v=1b51b99-mx5w7c4r'), import('../i18n/index.js?v=1b51b99-mx5w7c4r')])
   .then(([store, analytics, pay, config, i18n]) => ({ store, analytics, pay, CONFIG: config.CONFIG, T: i18n.T })) : null;
 
 const app = document.getElementById('app');
@@ -349,7 +349,7 @@ function loadMods() {
   if (modsP) return modsP;
   let prev = null;
   if (!LIVE) { try { prev = localStorage.getItem('sporttest.lang'); } catch { /* нет */ } putLang(STAGE_LANG); }
-  modsP = Promise.all([import('../stage.js?v=c12910b-mx4rbyg2'), import('../scoring.js?v=c12910b-mx4rbyg2'), import('../store.js?v=c12910b-mx4rbyg2'), import('../pose.js?v=c12910b-mx4rbyg2')]);
+  modsP = Promise.all([import('../stage.js?v=1b51b99-mx5w7c4r'), import('../scoring.js?v=1b51b99-mx5w7c4r'), import('../store.js?v=1b51b99-mx5w7c4r'), import('../pose.js?v=1b51b99-mx5w7c4r')]);
   modsP.then(() => { if (!LIVE) putLang(prev); }, () => { if (!LIVE) putLang(prev); modsP = null; });
   return modsP;
 }
