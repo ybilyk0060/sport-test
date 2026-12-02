@@ -120,17 +120,17 @@ ok('тексты: в каждом языке есть всё для игр, за
     ru: [/бесплатн/, /вылеч|излеч/, /альцгеймер/, /деменци/, /(повыс|увелич|подним)\S* (ваш )?iq/, /клинически доказан/, /научно доказан/, /омоло/, /молод\S+ мозг/],
   };
   // Гарантия возврата только у планов на 4 и 12 недель: у недельного плана её нет ни на плашке, ни в согласии у кнопки
-  for (const [lang, T] of Object.entries(UI)) { const G = /guarantee|garantie|гаранти/i; assert.notEqual(T.pay.guarantee(true), T.pay.guarantee(false), `${lang}: плашка гарантии не зависит от плана`); assert.ok(G.test(T.pay.instant(true)) && !G.test(T.pay.instant(false)), `${lang}: согласие у кнопки обещает гарантию недельному плану`); }
+  for (const [lang, T] of Object.entries(UI)) { const G = /guarantee|garantie|гаранти/i; assert.notEqual(T.pay.guarantee(true), T.pay.guarantee(false), `${lang}: плашка гарантии не зависит от плана`); assert.ok(!G.test(T.pay.instant(true)) && !G.test(T.pay.instant(false)), `${lang}: гарантия только на зелёной плашке, в согласии у кнопки её не повторяем`); }
   for (const [lang, T] of Object.entries(UI)) { assert.ok(BAD[lang], `нет списка запретных слов для ${lang}`); for (const bad of BAD[lang]) assert.ok(!bad.test(text(T)), `${lang} ${bad}`); }
 });
-ok('тексты: каждый словарь повторяет английский ключ в ключ; формы числа; кнопка оплаты названа в мелком тексте', () => {
+ok('тексты: каждый словарь повторяет английский ключ в ключ; формы числа; короткий текст над кнопкой оплаты', () => {
   const shape = (v) => (typeof v === 'function' ? 'fn' : Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, shape(v[k])])) : typeof v);
   for (const [lang, T] of Object.entries(UI)) {
     assert.deepEqual(shape(T), shape(UI.en), lang);
     assert.deepEqual(T.quiz.items.map((q) => q.id), UI.en.quiz.items.map((q) => q.id), lang);
-    // мелкий текст под кнопкой называет её так же, как она подписана (без цены)
-    const label = T.pay.cta('X').replace(/\s*X$/, '').trim();
-    assert.ok(T.pay.fine('1', 4).includes(label), `${lang}: в мелком тексте нет названия кнопки «${label}»`);
+    // текст над кнопкой короткий: сумма сейчас, цена и срок продления, отмена (02.12.2026, Юрий: без длинных абзацев)
+    assert.ok(T.pay.fine('1', 4).length < 140, `${lang}: текст над кнопкой длиннее 140 знаков`);
+    assert.ok(T.pay.fine('P', 12, 'F').includes('F') && T.pay.fine('P', 12, 'F').includes('P'), `${lang}: в тексте над кнопкой первый платёж и цена продления`);
     for (const w of [1, 4, 12]) { assert.ok(T.pay.renew('P', w, 'D').includes('P') && T.pay.renew('P', w, 'D').includes('D'), `${lang} renew ${w}`); assert.ok(T.pay.fine('P', w).includes('P'), `${lang} fine ${w}`); }
   }
   const R = UI.ru;

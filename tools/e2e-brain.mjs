@@ -336,7 +336,6 @@ async function langRun(L) {
   check(L.cta.test(cta), `${L.lang}: кнопка оплаты: ${cta}`);
   check(L.renew12.test(renew), `${L.lang}: условия продления рядом с кнопкой, формат цены`);
   check(L.fine12.test(fine) && (await page.locator('[data-el=timer]').count()) === 1, `${L.lang}: скидка 30% на первый платёж, дальше обычная цена: ${fine.slice(0, 140)}`);
-  check(fine.includes(cta.replace(L.price, '').trim()), `${L.lang}: мелкий текст называет кнопку`);
   await page.locator('.b-plan[data-k=w1]').click();
   check(L.renew1.test(await page.locator('[data-el=fine]').textContent()), `${L.lang}: недельный план в условиях`);
   await page.locator('.b-plan[data-k=w12]').click();
@@ -394,7 +393,7 @@ async function langRun(L) {
   }
   await ctx.close();
 }
-await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /20,99\s\$/, cta: /^Оплатить 20,99\s\$$/, fine12: /20,99\s\$ сейчас, затем 29,99\s\$ каждые 12 недель/, renew12: /29,99\s\$ каждые 12 недель.*пока вы не отмените/, renew1: /6,99\s\$ каждую неделю/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
+await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /20,99\s\$/, cta: /^Оплатить 20,99\s\$$/, fine12: /20,99\s\$ сейчас, затем 29,99\s\$ каждые 12 недель/, renew12: /29,99\s\$ каждые 12 недель.*пока не отмените/, renew1: /6,99\s\$ каждую неделю/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
 await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /$^/, cta: /^Zahlungspflichtig abonnieren$/, fine12: /19,59\s€ jetzt, danach 27,99\s€ alle 12 Wochen/, renew12: /27,99\s€ alle 12 Wochen bis zur Kündigung/, renew1: /6,49\s€ jede Woche/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*6,49\s€/ });
 await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /$^/, cta: /^S’abonner avec obligation de paiement$/, fine12: /19,59\s€ maintenant, puis 27,99\s€ toutes les 12 semaines/, renew12: /27,99\s€ toutes les 12 semaines.*jusqu’à la résiliation/, renew1: /6,49\s€ chaque semaine/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*6,49\s€/ });
 
