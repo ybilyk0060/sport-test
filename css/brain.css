@@ -191,3 +191,17 @@ body.t-brain { font-size: 17px; }
 .b-stage { margin: -4px 0 8px; font-size: 15px; }
 .b-new { margin: 0 0 8px; color: #145c40; font-weight: 600; }
 .b-glist .b-lock { white-space: nowrap; }
+
+/* Скидка на первый платёж с настоящим таймером: таймер крупно, цена мельче */
+.b-deal { display: grid; justify-items: center; gap: 2px; text-align: center; background: #fff6e0; border-radius: 18px; padding: 14px 16px 12px; box-shadow: inset 0 0 0 2px #f2c14e; }
+.b-deal .t { font-weight: 800; font-size: 17px; color: var(--ink); }
+.b-timer { font-variant-numeric: tabular-nums; font-weight: 800; color: #b45309; }
+.b-deal .b-timer { font-size: 52px; line-height: 1.05; letter-spacing: 1px; }
+.b-deal .n { font-size: 13.5px; color: var(--muted); }
+.b-plans.deal .b-plan .pr { display: grid; justify-items: end; font-size: 18px; }
+.b-plans.deal .b-plan .pr s { font-size: 13px; font-weight: 600; color: var(--muted); }
+.t-brain .sticky-pay.deal .sd { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 8px; }
+.t-brain .sticky-pay.deal .sd em { font-style: normal; font-weight: 800; font-size: 13px; background: #f2c14e; color: #3b2a00; border-radius: 999px; padding: 2px 8px; }
+.t-brain .sticky-pay.deal .sd .b-timer { font-size: 30px; line-height: 1.1; }
+.t-brain .sticky-pay.deal .sd small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.t-brain .sticky-pay.deal .sd small i { font-style: normal; font-weight: 700; color: var(--ink); }

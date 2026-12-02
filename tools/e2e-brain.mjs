@@ -43,6 +43,9 @@ async function newPage(tz = 'Europe/London', locale = 'en-GB') {
 const shot = async (page, name, full = false) => { step++; const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (wide > 1) { errors.push(`шире экрана на ${wide}px: ${name}`); console.log('FAIL', `шире экрана на ${wide}px: ${name}`); } await page.screenshot({ path: join(shots, `${String(step).padStart(2, '0')}-${name}.png`), fullPage: full }); };
 const act = (page, a) => page.locator(`[data-act=${a}]`).first();
 const down = (loc) => loc.dispatchEvent('pointerdown'); // игры слушают pointerdown
+const KEY = 'braintest.v1.state';
+const dealUntil = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').dealUntil, KEY);
+let expiredState = null; // состояние покупателя с истёкшей скидкой: для проверки, что повторный тест её не возвращает
 
 // --- Боты для заданий ---
 async function botGrid(page, failAt = 6) {
@@ -138,8 +141,12 @@ async function runTestTasks(page, prefix, allIntros = false) {
   const age = Number(await page.locator('.b-age .num').evaluate((e) => e.firstChild.textContent));
   check(age >= 32 && age <= 62, `возраст мозга в пределах ±15 от 47: ${age}`);
   check((await page.locator('.b-bars.locked').count()) === 1, 'разбор навыков закрыт до оплаты');
+  // скидка на первый платёж: таймер идёт от первого результата
+  const t0 = await page.locator('[data-el=timer]').textContent(), d0 = await dealUntil(page);
+  check(/^1[45]:\d\d$/.test(t0) && d0 > Date.now(), `после результата идёт таймер скидки на 15 минут: ${t0}`);
   // перезагрузка возвращает на результат
   await page.reload(); await page.waitForSelector('.b-age');
+  check((await dealUntil(page)) === d0 && (await page.locator('[data-el=timer]').count()) === 1, 'перезагрузка не перезапускает таймер');
   check((await page.locator('[data-act=build]').count()) === 1, 'после перезагрузки снова результат');
   await act(page, 'build').click();
   await page.waitForSelector('.b-pick');
@@ -156,13 +163,29 @@ async function runTestTasks(page, prefix, allIntros = false) {
   const sel0 = await page.locator('.b-plan.sel').getAttribute('data-k');
   check(sel0 === 'w12', `по умолчанию план 12 недель: ${sel0}`);
   const cta0 = await page.locator('[data-el=paybtn]').textContent();
-  check(/£23\.99/.test(cta0), `Лондон → фунты на кнопке: ${cta0}`);
+  check(/£16\.79/.test(cta0), `Лондон → фунты на кнопке, первый платёж со скидкой 30%: ${cta0}`);
+  check(/£23\.99/.test(await page.locator('.b-plan[data-k=w12] .pr s').textContent()) && /then £23\.99 every 12 weeks/.test(await page.locator('.b-plan[data-k=w12]').textContent()), 'в карточке плана: обычная цена зачёркнута и названа цена продления');
+  check(/£16\.79 now, then £23\.99 every 12 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'мелкий текст: первый платёж и обычная цена дальше');
+  check((await page.locator('.sticky-pay.deal [data-el=stimer]').count()) === 1, 'в нижней плашке тот же таймер');
   const renew0 = await page.locator('[data-el=renew]').textContent();
   check(/£23\.99 every 12 weeks/.test(renew0) && /until you cancel/.test(renew0), 'условия продления рядом с кнопкой');
   await page.locator('.b-plan[data-k=w4]').click();
   const cta1 = await page.locator('[data-el=paybtn]').textContent(), renew1 = await page.locator('[data-el=renew]').textContent();
-  check(/£11\.99/.test(cta1) && /£11\.99 every 4 weeks/.test(renew1), `смена плана меняет кнопку и условия: ${cta1}`);
+  check(/£8\.39/.test(cta1) && /£11\.99 every 4 weeks/.test(renew1), `смена плана меняет кнопку и условия: ${cta1}`);
   await page.locator('.b-plan[data-k=w12]').click();
+  await page.locator('[data-el=timer]').scrollIntoViewIfNeeded();
+  await shot(page, 'offer-deal');
+  // срок скидки выходит на открытом экране: цены становятся обычными
+  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 4000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await page.reload(); await page.waitForSelector('[data-el=timer]');
+  await page.waitForSelector('[data-el=timer]', { state: 'detached', timeout: 10000 });
+  const cta2 = await page.locator('[data-el=paybtn]').textContent();
+  check(/£23\.99/.test(cta2) && (await page.locator('.b-deal, .b-plan s, .sticky-pay.deal').count()) === 0, `срок вышел: обычная цена, таймера и зачёркнутых цен нет: ${cta2}`);
+  check(/£23\.99 now, then £23\.99 every 12 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'срок вышел: в мелком тексте обычная цена');
+  const d1 = await dealUntil(page);
+  await page.reload(); await page.waitForSelector('#paywall');
+  check((await dealUntil(page)) === d1 && (await page.locator('[data-el=timer]').count()) === 0 && /£23\.99/.test(await page.locator('[data-el=paybtn]').textContent()), 'после срока перезагрузка скидку не возвращает');
+  expiredState = await page.evaluate((k) => localStorage.getItem(k), KEY);
   await page.locator('[data-el=paybtn]').scrollIntoViewIfNeeded();
   await shot(page, 'offer-price');
   await page.locator('[data-el=paybtn]').click(); // без email
@@ -216,6 +239,23 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await page.waitForSelector('#prices tr');
   check((await page.locator('#prices tr').count()) === 7, 'таблица цен: 6 валют');
   await shot(page, 'legal', false);
+  await ctx.close();
+}
+
+// ===== 1б. Скидка истекла, покупатель проходит тест заново: таймер не перезапускается, цена обычная =====
+{
+  const { ctx, page } = await newPage();
+  await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, expiredState]);
+  await page.goto(base + '?fast=1');
+  await page.waitForSelector('#paywall');
+  const d = await dealUntil(page);
+  await act(page, 'again').click();
+  await runTestTasks(page, 'again');
+  await page.waitForSelector('.b-age', { timeout: 15000 });
+  await page.waitForSelector('#paywall');
+  check((await dealUntil(page)) === d && d < Date.now(), 'повторный тест не меняет срок скидки');
+  check((await page.locator('[data-el=timer]').count()) === 0 && /£23\.99/.test(await page.locator('[data-el=paybtn]').textContent()), 'после повторного теста цена обычная, таймера нет');
+  await shot(page, 'again-offer', true);
   await ctx.close();
 }
 
@@ -295,6 +335,7 @@ async function langRun(L) {
   const cta = await page.locator('[data-el=paybtn]').textContent(), renew = await page.locator('[data-el=renew]').textContent(), fine = await page.locator('[data-el=fine]').textContent();
   check(L.cta.test(cta), `${L.lang}: кнопка оплаты: ${cta}`);
   check(L.renew12.test(renew), `${L.lang}: условия продления рядом с кнопкой, формат цены`);
+  check(L.fine12.test(fine) && (await page.locator('[data-el=timer]').count()) === 1, `${L.lang}: скидка 30% на первый платёж, дальше обычная цена: ${fine.slice(0, 140)}`);
   check(fine.includes(cta.replace(L.price, '').trim()), `${L.lang}: мелкий текст называет кнопку`);
   await page.locator('.b-plan[data-k=w1]').click();
   check(L.renew1.test(await page.locator('[data-el=renew]').textContent()), `${L.lang}: недельный план в условиях`);
@@ -353,9 +394,9 @@ async function langRun(L) {
   }
   await ctx.close();
 }
-await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /29,99\s\$/, cta: /^Оплатить 29,99\s\$$/, renew12: /29,99\s\$ каждые 12 недель.*пока вы не отмените/, renew1: /6,99\s\$ каждую неделю/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
-await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /$^/, cta: /^Zahlungspflichtig abonnieren$/, renew12: /27,99\s€ alle 12 Wochen.*bis Sie kündigen/, renew1: /6,49\s€ jede Woche/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*6,49\s€/ });
-await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /$^/, cta: /^S’abonner avec obligation de paiement$/, renew12: /27,99\s€ toutes les 12 semaines.*jusqu’à la résiliation/, renew1: /6,49\s€ chaque semaine/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*6,49\s€/ });
+await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /20,99\s\$/, cta: /^Оплатить 20,99\s\$$/, fine12: /20,99\s\$ сейчас, затем 29,99\s\$ каждые 12 недель/, renew12: /29,99\s\$ каждые 12 недель.*пока вы не отмените/, renew1: /6,99\s\$ каждую неделю/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
+await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /$^/, cta: /^Zahlungspflichtig abonnieren$/, fine12: /19,59\s€ jetzt, danach 27,99\s€ alle 12 Wochen/, renew12: /27,99\s€ alle 12 Wochen.*bis Sie kündigen/, renew1: /6,49\s€ jede Woche/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*6,49\s€/ });
+await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /$^/, cta: /^S’abonner avec obligation de paiement$/, fine12: /19,59\s€ maintenant, puis 27,99\s€ toutes les 12 semaines/, renew12: /27,99\s€ toutes les 12 semaines.*jusqu’à la résiliation/, renew1: /6,49\s€ chaque semaine/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*6,49\s€/ });
 
 await browser.close();
 server.close();
