@@ -4,16 +4,16 @@
 // Имя ребёнка никуда не отправляется: оно остаётся в localStorage и подставляется в текст на устройстве.
 // События аналитики идут с префиксом mind_ (воронка теста спорта не смешивается), см. analytics.js.
 
-import { CONFIG } from '../config.js?v=1b51b99-mx5w7c4r';
-import { payment, newOrderId, loadPaddle } from '../payment.js?v=1b51b99-mx5w7c4r';
-import { track as trackRaw, state as visitor } from '../store.js?v=1b51b99-mx5w7c4r';
-import { initConsent, sendLead, screenView } from '../analytics.js?v=1b51b99-mx5w7c4r';
-import * as subapi from '../subapi.js?v=1b51b99-mx5w7c4r';
-import { UI } from './texts.js?v=1b51b99-mx5w7c4r';
-import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=1b51b99-mx5w7c4r';
-import { X } from './extra.js?v=1b51b99-mx5w7c4r';
-import { B } from './beta.js?v=1b51b99-mx5w7c4r';
-import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=1b51b99-mx5w7c4r';
+import { CONFIG } from '../config.js?v=d4378c3-mx65og2d';
+import { payment, newOrderId, loadPaddle } from '../payment.js?v=d4378c3-mx65og2d';
+import { track as trackRaw, state as visitor } from '../store.js?v=d4378c3-mx65og2d';
+import { initConsent, sendLead, screenView } from '../analytics.js?v=d4378c3-mx65og2d';
+import * as subapi from '../subapi.js?v=d4378c3-mx65og2d';
+import { UI } from './texts.js?v=d4378c3-mx65og2d';
+import { score, HIDE, dailyPlan, dayNumber, streak } from './scoring.js?v=d4378c3-mx65og2d';
+import { X } from './extra.js?v=d4378c3-mx65og2d';
+import { B } from './beta.js?v=d4378c3-mx65og2d';
+import { plansHtml, bindPlans, planById, pickId, remindLine, paddleIds } from '../plans.js?v=d4378c3-mx65og2d';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -46,7 +46,7 @@ const LANG = pickLang();
 const T = UI[LANG];
 const XT = X[LANG];
 const BT = B[LANG];
-const loadData = () => (LANG === 'de' ? import('./data-de.js?v=1b51b99-mx5w7c4r') : LANG === 'fr' ? import('./data-fr.js?v=1b51b99-mx5w7c4r') : LANG === 'ru' ? import('./data-ru.js?v=1b51b99-mx5w7c4r') : import('./data-en.js?v=1b51b99-mx5w7c4r')).then((m) => m.default);
+const loadData = () => (LANG === 'de' ? import('./data-de.js?v=d4378c3-mx65og2d') : LANG === 'fr' ? import('./data-fr.js?v=d4378c3-mx65og2d') : LANG === 'ru' ? import('./data-ru.js?v=d4378c3-mx65og2d') : import('./data-en.js?v=d4378c3-mx65og2d')).then((m) => m.default);
 let D = null;
 
 // --- Валюта и цены: en → USD, de и fr → EUR. Проверка: ?cur=USD|EUR ---
