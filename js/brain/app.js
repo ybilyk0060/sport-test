@@ -429,10 +429,14 @@ function paywall(note = '') {
   // До оплаты открыт промежуточный результат: настоящие измерения теста и сильный навык. Возраст мозга и сравнение с ровесниками закрыты.
   const r = st.result, L = T.lock, P = T.pay, deal = dealOn();
   const pwPlan = planOf(PW.plan), pwReg = PRICE[pwPlan.id], pct = Math.round((1 - PW.prices[CUR] / pwReg) * 100);
-  const first = (id) => (deal && id === PW.plan ? PW.prices[CUR] : PRICE[id]); // сумма первого платежа
+  // Скидка первого платежа на время таймера: план 4 недели (PW.prices) и планы из PW.extra (12 недель). Валюта без цены или id скидки — без скидки
+  const saleOf = (id) => (id === PW.plan ? { price: PW.prices[CUR], dsc: PW.discountIds[CUR] } : PW.extra && PW.extra[id] && PW.extra[id].prices[CUR] && PW.extra[id].discountIds[CUR] ? { price: PW.extra[id].prices[CUR], dsc: PW.extra[id].discountIds[CUR] } : null);
+  const onSale = (id) => !!(deal && saleOf(id));
+  const first = (id) => (onSale(id) ? saleOf(id).price : PRICE[id]); // сумма первого платежа
+  const pctOf = (id) => Math.round((1 - first(id) / PRICE[id]) * 100);
   const perDay = (id) => Math.round((first(id) / (planOf(id).weeks * 7)) * 100) / 100;
   const hasGuar = (p) => p.weeks >= (B.guaranteeMinWeeks || 4);
-  const fineFor = (p) => (p.id === PW.plan ? (deal ? L.fine(money(first(p.id)), money(PRICE[p.id])) : L.fineReg(money(PRICE[p.id]))) : P.fine(money(PRICE[p.id]), p.weeks, '')) + (needWithdrawal() ? ' ' + P.instant(hasGuar(p)) : '');
+  const fineFor = (p) => (p.id === PW.plan ? (deal ? L.fine(money(first(p.id)), money(PRICE[p.id])) : L.fineReg(money(PRICE[p.id]))) : P.fine(money(PRICE[p.id]), p.weeks, onSale(p.id) ? money(first(p.id)) : '')) + (needWithdrawal() ? ' ' + P.instant(hasGuar(p)) : '');
   const guarFor = (p) => (hasGuar(p) ? L.guarantee : P.guarantee(false));
   const plan0 = st.planPicked && B.plans.some((p) => p.id === st.plan) ? planOf(st.plan) : pwPlan;
   set({ step: 'offer', plan: plan0.id, mins: st.mins || 5 }); // на экране обещаны 5 минут в день; минуты меняются в кабинете
@@ -446,8 +450,8 @@ function paywall(note = '') {
   ].filter(Boolean);
   const statsBox = `<div class="b-stats ph-no-capture"><h3>${esc(L.statsH)}</h3><ul>${stats.map(([k, t]) => `<li><i>${SK_ICON[k]}</i>${esc(t)}</li>`).join('')}</ul>${r.strongest ? `<p class="b-strong"><span>${esc(T.result.strongest)}</span><b>${SK_ICON[r.strongest]} ${esc(T.skills[r.strongest])}</b></p>` : ''}</div>`;
   const dealBox = deal ? `<div class="b-deal" data-el="deal"><span class="t">${esc(L.dealH(pct))}</span><b class="b-timer" data-el="timer">${mmss(st.dealUntil - Date.now())}</b><span class="n">${esc(P.dealNote)}</span></div>` : '';
-  const card = (p) => { const sale = deal && p.id === PW.plan;
-    return `<button class="b-plan b-plan3${p.id === plan0.id ? ' sel' : ''}${p.id === PW.plan ? ' rec' : ''}" data-act="plan" data-k="${p.id}">${p.id === PW.plan ? `<span class="best">${esc(sale ? `${L.rec} · −${pct}%` : L.rec)}</span>` : ''}<i class="dot"></i><span class="nm"><b>${esc(P.plan(p.weeks))}</b><small>${sale ? `<s>${esc(money(PRICE[p.id]))}</s> ` : ''}${esc(money(first(p.id)))}${sale ? ` · ${esc(P.then(money(PRICE[p.id]), p.weeks))}` : ''}</small></span><span class="pd"><b>${esc(money(perDay(p.id)))}</b><small>${esc(L.perDay)}</small></span></button>`; };
+  const card = (p) => { const sale = onSale(p.id), rec = p.id === PW.plan, tag = rec ? (sale ? `${L.rec} · −${pctOf(p.id)}%` : L.rec) : sale ? `−${pctOf(p.id)}%` : '';
+    return `<button class="b-plan b-plan3${p.id === plan0.id ? ' sel' : ''}${rec ? ' rec' : ''}${tag ? ' tagged' : ''}" data-act="plan" data-k="${p.id}">${tag ? `<span class="best">${esc(tag)}</span>` : ''}<i class="dot"></i><span class="nm"><b>${esc(P.plan(p.weeks))}</b><small>${sale ? `<s>${esc(money(PRICE[p.id]))}</s> ` : ''}${esc(money(first(p.id)))}${sale ? ` · ${esc(P.then(money(PRICE[p.id]), p.weeks))}` : ''}</small></span><span class="pd"><b>${esc(money(perDay(p.id)))}</b><small>${esc(L.perDay)}</small></span></button>`; };
   screen(`${previewBar()}${dealBox}${statsBox}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.lockedNote)}</span></div>
     <div class="paywall" id="paywall"><h2>${esc(L.h)}</h2><p class="muted">${esc(L.lead)}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <ul class="points">${L.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -485,13 +489,13 @@ function paywall(note = '') {
       // Срок скидки вышел, пока экран был открыт: показываем обычную цену и не берём деньги по устаревшей
       if (deal && !dealOn()) { offer(); toast(P.dealOver); return; }
       btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
-      const plan = planOf(st.plan), amount = first(plan.id), regular = PRICE[plan.id], disc = deal && plan.id === PW.plan;
+      const plan = planOf(st.plan), amount = first(plan.id), regular = PRICE[plan.id], disc = onSale(plan.id);
       const orderId = newOrderId(visitor.sid) + '-b';
       set({ email, orderId, orderAt: Date.now(), payAmount: amount, payRegular: regular, payPlan: plan.id, waiver: needWithdrawal() });
       track('pay_click', { provider: LIVE ? payment.name : 'test', amount, plan: plan.id, currency: CUR, paywall: 1, deal: disc ? 1 : 0 });
       if (!LIVE) return testPay(orderId);
       const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-      Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], ...(disc ? { discountId: PW.discountIds[CUR] } : {}), description: T.pay.testPayTitle }))
+      Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], ...(disc ? { discountId: saleOf(plan.id).dsc } : {}), description: T.pay.testPayTitle }))
         .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
     },
   }, deal ? 'has-sticky' : '');

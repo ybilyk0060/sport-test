@@ -148,7 +148,10 @@ async function runTestTasks(page, prefix, allIntros = false) {
   check((await page.locator('.b-bars.locked').count()) === 1, 'разбор навыков закрыт до оплаты');
   check((await page.locator('.b-plan').count()) === 3 && (await page.locator('.b-plan.sel').getAttribute('data-k')) === 'w4', 'три плана, 4 недели выбраны заранее');
   check((await page.locator('.b-stats li').count()) === 4 && (await page.locator('.b-strong').count()) === 1, 'промежуточный результат: 4 измерения и сильный навык');
-  check(/£0\.43/.test(await page.locator('.b-plan.sel .pd b').textContent()) && /£0\.60/.test(await page.locator('.b-plan[data-k=w12] .pd b').textContent()), 'цена за день: 4 недели £0.43, 12 недель £0.60');
+  check(/£0\.43/.test(await page.locator('.b-plan.sel .pd b').textContent()) && /£0\.39/.test(await page.locator('.b-plan[data-k=w12] .pd b').textContent()) && /−34%/.test(await page.locator('.b-plan[data-k=w12] .best').textContent()), 'цена за день: 4 недели £0.43, 12 недель со скидкой £0.39 (−34%)');
+  await page.locator('.b-plan[data-k=w12]').click();
+  check(/^Get my result: £32\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && /^£32\.99 now, then £49\.99 every 12 weeks/.test(await page.locator('[data-el=fine]').textContent()), '12 недель: £32.99 сейчас, затем £49.99 каждые 12 недель');
+  await page.locator('.b-plan[data-k=w4]').click();
   const t0 = await page.locator('[data-el=timer]').textContent(), d0 = await dealUntil(page);
   check(/^(09|10):\d\d$/.test(t0) && d0 > Date.now(), `таймер 10 минут над результатом: ${t0}`);
   check(/£31\.99/.test(await page.locator('.b-plan.sel .nm s').textContent()) && /−63%/.test(await page.locator('.b-plan.sel .best').textContent()), 'зачёркнутая обычная цена и скидка −63%');

@@ -237,3 +237,5 @@ body.t-brain { font-size: 17px; }
 .b-strong { margin: 12px 0 0; display: flex; justify-content: space-between; gap: 10px; align-items: center; background: #e9f6ef; color: #145c40; border-radius: 12px; padding: 10px 12px; }
 .b-strong span { font-size: 14px; }
 .b-strong b { font-size: 17px; }
+.b-plan3.tagged { padding-top: 18px; }
+.b-plan3.tagged:not(.rec) .best { left: 12px; right: auto; background: #e5484d; }

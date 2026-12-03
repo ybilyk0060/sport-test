@@ -295,7 +295,11 @@ CONFIG.brain = {
   // null — прежний экран: результат открыт, планы 1/4/12 недель и таймер (deal).
   paywall: { plan: 'w4',
     prices: { USD: 14.99, GBP: 11.99, EUR: 13.99, AUD: 22.99, CAD: 19.99, NZD: 24.99 }, // с 03.12: 14.99 → 38.99 (раньше 4.99 → 19.99)
-    discountIds: { USD: 'dsc_01m8vyvwv50smdgcz9kj5ev0ds', GBP: 'dsc_01m8vyx1x3pq9pndcs5vjf5dj4', EUR: 'dsc_01m8vyxb6qd7b57sv4s7tyvjr9', AUD: 'dsc_01m8vyxmj0y5nvf6tacdm153tt', CAD: 'dsc_01m8vyxxy2pxg7r9s0ensrta64', NZD: 'dsc_01m8vyyevqssetq4eb84332xq4' } },
+    discountIds: { USD: 'dsc_01m8vyvwv50smdgcz9kj5ev0ds', GBP: 'dsc_01m8vyx1x3pq9pndcs5vjf5dj4', EUR: 'dsc_01m8vyxb6qd7b57sv4s7tyvjr9', AUD: 'dsc_01m8vyxmj0y5nvf6tacdm153tt', CAD: 'dsc_01m8vyxxy2pxg7r9s0ensrta64', NZD: 'dsc_01m8vyyevqssetq4eb84332xq4' },
+    // Скидка на первые 12 недель, пока идёт таймер (Юрий 03.12.2026): в день дешевле, чем 4 недели со скидкой. Скидки Paddle фиксированной суммой на один платёж:
+    // USD 20, GBP 17, EUR 18, AUD 30, CAD 27, NZD 35 (заведены 03.12.2026, «Brain Age Test w12 XXX»)
+    extra: { w12: { prices: { USD: 39.99, GBP: 32.99, EUR: 36.99, AUD: 59.99, CAD: 52.99, NZD: 64.99 },
+      discountIds: { USD: 'dsc_01m8xvcdfgj8g7fbxj9gtbraqa', GBP: 'dsc_01m8xvd781s3fxrm8tw6jy7gg4', EUR: 'dsc_01m8xvdd20dqdyk0cqpsa5tr3e', AUD: 'dsc_01m8xvdj677vpdv4ajqkyhapk4', CAD: 'dsc_01m8xve468s79r0jxjj4p239g8', NZD: 'dsc_01m8xve9nqp43qazcc0q8qvgsy' } } } },
   guaranteeMinWeeks: 4, // гарантия возврата первого платежа только у планов на 4 и 12 недель; недельный без неё (Юрий, 01.12.2026)
   // Свой пиксель и ключ аналитики для этого сайта (null — как у остальных тестов)
   support: 'hello@age-mind.com', // email поддержки на своём домене (почта домена пересылается владельцу); null — общий CONFIG.seller.email
