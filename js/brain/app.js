@@ -37,9 +37,12 @@ const LANGS = Object.keys(UI).filter((l) => !LIVE || (B.langs || ['en']).include
 const LANG_KEY = 'braintest.lang';
 function pickLang() {
   const ok = (l) => (l && LANGS.includes(l) ? l : null);
-  const q = ok(params.get('lang'));
+  // Русский на живом сайте — только по прямой ссылке ?lang=ru (для владельца): в переключателе его нет, страницы условий на русском нет
+  const okLink = (l) => ok(l) || (l === 'ru' && UI.ru ? 'ru' : null);
+  const q = okLink(params.get('lang'));
   let saved = null;
   try { if (q) localStorage.setItem(LANG_KEY, q); saved = localStorage.getItem(LANG_KEY); } catch { /* нет доступа */ }
+  if (saved === 'ru') return 'ru';
   // Язык браузера: первый из списка предпочтений, для которого есть перевод (de-AT → de, fr-CA → fr)
   const nav = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).map((x) => String(x).slice(0, 2).toLowerCase()).map(ok).find(Boolean);
   return q || ok(saved) || nav || ok(B.defaultLang) || LANGS[0] || 'en';
