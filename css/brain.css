@@ -240,7 +240,20 @@ body.t-brain { font-size: 17px; }
 .b-plan3.tagged { padding-top: 18px; }
 .b-plan3.tagged:not(.rec) .best { left: 12px; right: auto; background: #e5484d; }
 /* Счётчик прошедших тест и способы оплаты (03.12.2026) */
-.b-count { margin: 10px 0 0; text-align: center; font-size: 14.5px; color: var(--muted); }
-.paywall .b-count { margin: 16px 0 0; font-weight: 600; color: var(--ink, #1b2333); }
+/* Счётчик прошедших тест: карточка с крупными числами и живой точкой */
+.b-counter { position: relative; margin: 14px 0; padding: 14px 14px 12px; border-radius: 20px; color: #fff;
+  background: linear-gradient(135deg, #2b45c9 0%, #3657e0 55%, #5b7bff 100%); box-shadow: 0 10px 24px rgba(54, 87, 224, .28); }
+.b-counter[hidden] { display: none; }
+.b-counter .live { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  background: rgba(255, 255, 255, .16); padding: 4px 10px 4px 8px; border-radius: 999px; }
+.b-counter .live i { width: 9px; height: 9px; border-radius: 50%; background: #3ee08f; box-shadow: 0 0 0 0 rgba(62, 224, 143, .7); animation: b-live 1.6s ease-out infinite; }
+@keyframes b-live { 0% { box-shadow: 0 0 0 0 rgba(62, 224, 143, .7); } 100% { box-shadow: 0 0 0 10px rgba(62, 224, 143, 0); } }
+.b-counter .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.b-counter .nums > div { display: grid; gap: 2px; }
+.b-counter .nums > div + div { border-left: 1.5px solid rgba(255, 255, 255, .25); padding-left: 12px; }
+.b-counter b { font-size: 38px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.b-counter span { font-size: 13.5px; line-height: 1.25; opacity: .92; }
+.paywall .b-counter { margin: 18px 0 6px; }
+@media (prefers-reduced-motion: reduce) { .b-counter .live i { animation: none; } }
 .b-paywith { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 10px 0 2px; font-size: 13px; color: var(--muted); }
 .b-paywith i { font-style: normal; font-weight: 700; color: #1b2333; border: 1.5px solid var(--line); border-radius: 8px; padding: 3px 8px; background: #fff; }

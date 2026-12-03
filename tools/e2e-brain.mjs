@@ -124,8 +124,10 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await page.waitForSelector('.hero h1');
   await shot(page, 'landing', true);
   check((await page.locator('.b-preview').count()) === 0, 'первый экран без плашки предпросмотра');
-  await page.waitForSelector('.b-count:not([hidden])', { timeout: 3000 }).catch(() => {});
-  check(/431 people have already checked their brain age · 12 today/.test(await page.locator('.b-count').first().textContent()), 'счётчик прошедших тест на первом экране');
+  await page.waitForSelector('.b-counter:not([hidden])', { timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(1200); // счёт от 0 до числа
+  check(/^12took the test today431tests completed in total$/.test((await page.locator('.b-counter .nums').first().textContent()).trim()), 'счётчик на первом экране: 12 сегодня, 431 всего');
+  await shot(page, 'landing-counter');
   await act(page, 'start').click();
   await page.waitForSelector('[data-el=age]');
   await act(page, 'ok').click(); // пустой возраст → подсказка, остаёмся на шаге

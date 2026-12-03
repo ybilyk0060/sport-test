@@ -20,7 +20,7 @@ const en = {
   common: { back: 'Back', next: 'Continue', skip: 'Skip', start: 'Start', close: 'Close', copied: 'Copied' },
   skills: { memory: 'Memory', focus: 'Focus', speed: 'Speed', math: 'Mental math' },
   land: {
-    count: (total, today) => `${total} people have already checked their brain age · ${today} today`,
+    cnt: { live: 'Live', today: 'took the test today', total: 'tests completed in total' },
     kicker: 'Detailed test · 10 tasks',
     h1: 'How old is your brain today?',
     sub: 'Ten tasks check your memory, attention, reaction speed, logic and mental math, and work out the age your brain performs like.',
@@ -271,7 +271,7 @@ const ru = {
   common: { back: 'Назад', next: 'Продолжить', skip: 'Пропустить', start: 'Начать', close: 'Закрыть', copied: 'Скопировано' },
   skills: { memory: 'Память', focus: 'Внимание', speed: 'Скорость', math: 'Счёт в уме' },
   land: {
-    count: (total, today) => `Уже ${total} человек проверили возраст мозга · сегодня ${today}`,
+    cnt: { live: 'Сейчас', today: 'прошли тест сегодня', total: 'тестов пройдено всего' },
     kicker: 'Подробный тест · 10 заданий',
     h1: 'Сколько лет вашему мозгу сегодня?',
     sub: 'Десять заданий проверят память, внимание, скорость реакции, логику и счёт в уме и определят, какому возрасту соответствует работа вашего мозга.',
@@ -529,7 +529,7 @@ const de = {
   common: { back: 'Zurück', next: 'Weiter', skip: 'Überspringen', start: 'Start', close: 'Schließen', copied: 'Kopiert' },
   skills: { memory: 'Gedächtnis', focus: 'Fokus', speed: 'Tempo', math: 'Kopfrechnen' },
   land: {
-    count: (total, today) => `Bereits ${total} Personen haben ihr Gehirnalter getestet · heute ${today}`,
+    cnt: { live: 'Live', today: 'haben heute den Test gemacht', total: 'Tests insgesamt abgeschlossen' },
     kicker: 'Ausführlicher Test · 10 Aufgaben',
     h1: 'Wie alt ist Ihr Gehirn heute?',
     sub: 'Zehn Aufgaben prüfen Gedächtnis, Konzentration, Reaktionstempo, Logik und Kopfrechnen und ermitteln, welchem Alter die Leistung Ihres Gehirns entspricht.',
@@ -787,7 +787,7 @@ const fr = {
   common: { back: 'Retour', next: 'Continuer', skip: 'Passer', start: 'Commencer', close: 'Fermer', copied: 'Copié' },
   skills: { memory: 'Mémoire', focus: 'Attention', speed: 'Vitesse', math: 'Calcul mental' },
   land: {
-    count: (total, today) => `Déjà ${total} personnes ont testé leur âge cérébral · ${today} aujourd’hui`,
+    cnt: { live: 'En direct', today: 'ont fait le test aujourd’hui', total: 'tests terminés au total' },
     kicker: 'Test détaillé · 10 exercices',
     h1: `Quel âge a votre cerveau aujourd’hui${NB}?`,
     sub: 'Dix exercices évaluent votre mémoire, votre attention, votre vitesse de réaction, votre logique et votre calcul mental, et déterminent l’âge auquel correspond le fonctionnement de votre cerveau.',
