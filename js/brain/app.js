@@ -473,7 +473,7 @@ function paywall(note = '') {
     <h3 id="plans">${esc(L.plansH)}</h3>
     <div class="b-plans b-plans3${deal ? ' deal' : ''}" data-el="plans">${B.plans.map(card).join('')}</div>
     <div class="price-card no-disc">
-      <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
+      <!-- email спрашивает только Paddle в окне оплаты (Юрий 03.12.2026): на сайте поля нет -->
       <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first(plan0.id))))}</button>
       <p class="b-paywith"><span>${esc(L.payWith)}</span><i>PayPal</i><i>Apple Pay</i><i>Google Pay</i><i>Visa</i><i>Mastercard</i></p>
       <p class="fine consent-line" data-el="fine">${esc(fineFor(plan0))}</p>
@@ -499,8 +499,7 @@ function paywall(note = '') {
       app.querySelector('[data-el=paybtn]').textContent = L.cta(money(first(p.id)));
     },
     pay: (btn) => {
-      const emailEl = app.querySelector('[data-el=email]'), email = emailEl.value.trim();
-      if (!emailOk(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
+      const email = emailOk(st.email || '') ? st.email : ''; // поля нет: почту Paddle берёт у покупателя сам, сервер возьмёт её из Paddle
       if (btn.disabled) return;
       // Срок скидки вышел, пока экран был открыт: показываем обычную цену и не берём деньги по устаревшей
       if (deal && !dealOn()) { offer(); toast(P.dealOver); return; }
@@ -515,8 +514,6 @@ function paywall(note = '') {
         .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
     },
   }, deal ? 'has-sticky' : '');
-  const emailEl = app.querySelector('[data-el=email]');
-  emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   counterShow();
   // Поведение на экране оплаты без записи экрана (анонимные события, только в PostHog): глубина прокрутки, фокус на email, вопросы, время до ухода
   { const t0 = Date.now(); let maxS = 0; const marks = new Set(); let leftSent = false;
@@ -524,7 +521,6 @@ function paywall(note = '') {
       const h = document.documentElement.scrollHeight - innerHeight; const p = h > 0 ? Math.round((scrollY / h) * 100) : 100; if (p > maxS) maxS = p;
       for (const m of [25, 50, 75, 100]) if (maxS >= m && !marks.has(m)) { marks.add(m); track('pw_scroll', { pct: m, secs: Math.round((Date.now() - t0) / 1000) }); } };
     window.addEventListener('scroll', onScroll, { passive: true });
-    emailEl.addEventListener('focus', () => track('pw_email_focus', { secs: Math.round((Date.now() - t0) / 1000) }), { once: true });
     app.querySelectorAll('details.fold').forEach((d, n) => d.addEventListener('toggle', () => { if (d.open) track('pw_faq_open', { n }); }));
     const leave = () => { if (leftSent || document.visibilityState !== 'hidden' || !app.querySelector('#paywall')) return; leftSent = true; track('pw_leave', { secs: Math.round((Date.now() - t0) / 1000), scroll: maxS, plan: st.plan }); };
     document.addEventListener('visibilitychange', leave); }
@@ -548,7 +544,7 @@ function paywall(note = '') {
 function testPay(orderId) {
   const p = planOf(st.payPlan), row = (k, v) => `<div class="rowline"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
   screen(`${previewBar()}<h1 class="rtitle">${esc(T.pay.testPayTitle)}</h1>
-    <div class="box">${row(T.pay.planRow, T.pay.plan(p.weeks))}${row(T.sub.price, money(st.payAmount))}${row(T.pay.emailRow, st.email)}</div>
+    <div class="box">${row(T.pay.planRow, T.pay.plan(p.weeks))}${row(T.sub.price, money(st.payAmount))}${st.email ? row(T.pay.emailRow, st.email) : ''}</div>
     <p class="small muted">${esc(T.pay.testNote)}</p>
     <div class="grow"></div><button class="btn" data-act="ok">${esc(T.pay.testOk)}</button><button class="btn ghost" data-act="no">${esc(T.pay.testNo)}</button>`, {
     ok: () => { startSub(orderId); home(); },

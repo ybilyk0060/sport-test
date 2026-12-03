@@ -184,11 +184,8 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await page.reload(); await page.waitForSelector('[data-el=timer]');
   await page.locator('[data-el=paybtn]').scrollIntoViewIfNeeded();
   await shot(page, 'offer-price');
-  await page.locator('[data-el=paybtn]').click(); // без email
-  check((await page.locator('#paywall').count()) === 1, 'без email оплата не начинается');
-  await page.fill('[data-el=email]', 'qa.brain@example.com');
-  await page.waitForTimeout(4200); // кнопка не блокируется после неудачной попытки, но ждём на случай задержки
-  await page.locator('[data-el=paybtn]').click();
+  check((await page.locator('#paywall [data-el=email]').count()) === 0, 'на экране оплаты нет поля email: почту спрашивает только Paddle');
+  await page.locator('[data-el=paybtn]').click(); // сразу в оплату, без email на сайте
   await page.waitForSelector('[data-act=ok]');
   await shot(page, 'test-pay');
   await act(page, 'ok').click();
@@ -308,7 +305,6 @@ async function langRun(L) {
   check(L.price.test(await page.locator('.b-plan.sel .nm small').textContent()), `${L.lang}: цена первых 4 недель крупно`);
   await page.locator('[data-el=paybtn]').scrollIntoViewIfNeeded();
   await shot(page, p + 'offer-price');
-  await page.fill('[data-el=email]', 'qa.brain@example.com');
   await page.locator('[data-el=paybtn]').click();
   await page.waitForSelector('[data-act=ok]');
   await shot(page, p + 'test-pay');
