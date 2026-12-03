@@ -20,6 +20,7 @@ const en = {
   common: { back: 'Back', next: 'Continue', skip: 'Skip', start: 'Start', close: 'Close', copied: 'Copied' },
   skills: { memory: 'Memory', focus: 'Focus', speed: 'Speed', math: 'Mental math' },
   land: {
+    count: (total, today) => `${total} people have already checked their brain age · ${today} today`,
     kicker: 'Detailed test · 10 tasks',
     h1: 'How old is your brain today?',
     sub: 'Ten tasks check your memory, attention, reaction speed, logic and mental math, and work out the age your brain performs like.',
@@ -165,6 +166,7 @@ const en = {
     testNo: 'Cancel',
   },
   lock: {
+    payWith: 'Pay with',
     statsH: 'What your test measured',
     stat: { memory: (n) => `Held up to ${n} squares in memory`, focus: (p) => `${p}% correct answers on attention tasks`, speed: (ms) => `Reaction time: ${ms} ms`, math: (n) => `${n} correct answers in mental math` },
     lockedNote: 'Your brain age and how each skill compares with people your age open after payment.',
@@ -269,6 +271,7 @@ const ru = {
   common: { back: 'Назад', next: 'Продолжить', skip: 'Пропустить', start: 'Начать', close: 'Закрыть', copied: 'Скопировано' },
   skills: { memory: 'Память', focus: 'Внимание', speed: 'Скорость', math: 'Счёт в уме' },
   land: {
+    count: (total, today) => `Уже ${total} человек проверили возраст мозга · сегодня ${today}`,
     kicker: 'Подробный тест · 10 заданий',
     h1: 'Сколько лет вашему мозгу сегодня?',
     sub: 'Десять заданий проверят память, внимание, скорость реакции, логику и счёт в уме и определят, какому возрасту соответствует работа вашего мозга.',
@@ -413,6 +416,7 @@ const ru = {
     testNo: 'Отмена',
   },
   lock: {
+    payWith: 'Оплата',
     statsH: 'Что измерил ваш тест',
     stat: { memory: (n) => `Удержали в памяти до ${n} клеток`, focus: (p) => `${p}% верных ответов в заданиях на внимание`, speed: (ms) => `Скорость реакции: ${ms} мс`, math: (n) => `${n} верных ответов в счёте в уме` },
     lockedNote: 'Возраст мозга и сравнение каждого навыка с ровесниками откроются после оплаты.',
@@ -525,6 +529,7 @@ const de = {
   common: { back: 'Zurück', next: 'Weiter', skip: 'Überspringen', start: 'Start', close: 'Schließen', copied: 'Kopiert' },
   skills: { memory: 'Gedächtnis', focus: 'Fokus', speed: 'Tempo', math: 'Kopfrechnen' },
   land: {
+    count: (total, today) => `Bereits ${total} Personen haben ihr Gehirnalter getestet · heute ${today}`,
     kicker: 'Ausführlicher Test · 10 Aufgaben',
     h1: 'Wie alt ist Ihr Gehirn heute?',
     sub: 'Zehn Aufgaben prüfen Gedächtnis, Konzentration, Reaktionstempo, Logik und Kopfrechnen und ermitteln, welchem Alter die Leistung Ihres Gehirns entspricht.',
@@ -669,6 +674,7 @@ const de = {
     testNo: 'Abbrechen',
   },
   lock: {
+    payWith: 'Bezahlen mit',
     statsH: 'Was Ihr Test gemessen hat',
     stat: { memory: (n) => `Bis zu ${n} Felder im Gedächtnis behalten`, focus: (p) => `${p} % richtige Antworten bei den Aufmerksamkeitsaufgaben`, speed: (ms) => `Reaktionszeit: ${ms} ms`, math: (n) => `${n} richtige Antworten beim Kopfrechnen` },
     lockedNote: 'Ihr Gehirnalter und der Vergleich jeder Fähigkeit mit Gleichaltrigen werden nach der Zahlung freigeschaltet.',
@@ -781,6 +787,7 @@ const fr = {
   common: { back: 'Retour', next: 'Continuer', skip: 'Passer', start: 'Commencer', close: 'Fermer', copied: 'Copié' },
   skills: { memory: 'Mémoire', focus: 'Attention', speed: 'Vitesse', math: 'Calcul mental' },
   land: {
+    count: (total, today) => `Déjà ${total} personnes ont testé leur âge cérébral · ${today} aujourd’hui`,
     kicker: 'Test détaillé · 10 exercices',
     h1: `Quel âge a votre cerveau aujourd’hui${NB}?`,
     sub: 'Dix exercices évaluent votre mémoire, votre attention, votre vitesse de réaction, votre logique et votre calcul mental, et déterminent l’âge auquel correspond le fonctionnement de votre cerveau.',
@@ -925,6 +932,7 @@ const fr = {
     testNo: 'Annuler',
   },
   lock: {
+    payWith: 'Payer avec',
     statsH: 'Ce que votre test a mesuré',
     stat: { memory: (n) => `Jusqu’à ${n} cases retenues en mémoire`, focus: (p) => `${p} % de bonnes réponses aux exercices d’attention`, speed: (ms) => `Temps de réaction : ${ms} ms`, math: (n) => `${n} bonnes réponses en calcul mental` },
     lockedNote: 'Votre âge cérébral et la comparaison de chaque compétence avec les personnes de votre âge s’ouvrent après le paiement.',

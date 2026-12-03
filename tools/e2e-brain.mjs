@@ -32,11 +32,13 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log('FAIL'
 
 async function newPage(tz = 'Europe/London', locale = 'en-GB') {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: tz, locale });
+  // Счётчик прошедших тест — ответ сервера подставляем (в проверке нет сети)
+  await ctx.route('**/rest/v1/rpc/brain_done_*', (r) => r.fulfill({ json: { today: 12, total: 431 } }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { errors.push('pageerror: ' + e.message); console.log('PAGEERROR', e.message); });
   page.on('console', (m) => { if (m.type() === 'error') { errors.push('console: ' + m.text()); console.log('CONSOLE', m.text()); } });
   page.on('requestfailed', (r) => { errors.push('requestfailed: ' + r.url()); });
-  page.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost')) { errors.push('external request: ' + u); console.log('EXTERNAL', u); } });
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost') && !u.includes('/rest/v1/rpc/brain_done_')) { errors.push('external request: ' + u); console.log('EXTERNAL', u); } });
   return { ctx, page };
 }
 // Каждый снимок заодно проверяет, что страница не шире экрана (горизонтальной прокрутки нет)
@@ -122,6 +124,8 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await page.waitForSelector('.hero h1');
   await shot(page, 'landing', true);
   check((await page.locator('.b-preview').count()) === 0, 'первый экран без плашки предпросмотра');
+  await page.waitForSelector('.b-count:not([hidden])', { timeout: 3000 }).catch(() => {});
+  check(/431 people have already checked their brain age · 12 today/.test(await page.locator('.b-count').first().textContent()), 'счётчик прошедших тест на первом экране');
   await act(page, 'start').click();
   await page.waitForSelector('[data-el=age]');
   await act(page, 'ok').click(); // пустой возраст → подсказка, остаёмся на шаге
@@ -147,6 +151,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   check((await page.locator('#paywall').count()) === 1 && /\?\?/.test(await page.locator('.b-age .num').textContent()), 'после теста результат закрыт: вместо числа ??');
   check((await page.locator('.b-bars.locked').count()) === 1, 'разбор навыков закрыт до оплаты');
   check((await page.locator('.b-plan').count()) === 3 && (await page.locator('.b-plan.sel').getAttribute('data-k')) === 'w4', 'три плана, 4 недели выбраны заранее');
+  check((await page.locator('.b-paywith i').count()) === 5, 'способы оплаты у кнопки: PayPal, Apple Pay, Google Pay, Visa, Mastercard');
   check((await page.locator('.b-stats li').count()) === 4 && (await page.locator('.b-strong').count()) === 1, 'промежуточный результат: 4 измерения и сильный навык');
   check(/£0\.43/.test(await page.locator('.b-plan.sel .pd b').textContent()) && /£0\.39/.test(await page.locator('.b-plan[data-k=w12] .pd b').textContent()) && /−34%/.test(await page.locator('.b-plan[data-k=w12] .best').textContent()), 'цена за день: 4 недели £0.43, 12 недель со скидкой £0.39 (−34%)');
   await page.locator('.b-plan[data-k=w12]').click();

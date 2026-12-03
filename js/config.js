@@ -276,6 +276,8 @@ CONFIG.brain = {
   } },
   // Своя копия функции подписки (тот же код, что sport-test-sub, из ветки brain-age): выкладки функции детских тестов её не задевают
   subFn: 'https://hcnlzndlivlojdqmzbgi.supabase.co/functions/v1/brain-test-sub',
+  // Настоящий счётчик прошедших тест (03.12.2026): Supabase «Kids test», функции brain_done_inc / brain_done_stats. Ключ публичный (publishable)
+  counter: { url: 'https://hcnlzndlivlojdqmzbgi.supabase.co/rest/v1/rpc/', key: 'sb_publishable_wrQkgLlvODGr2uVThJBBng_om7Cghh7', min: 50 },
   refundDays: 14,
   // Результат и цена одним экраном (как в «Типе мышления»): после теста сразу число и план с ценой ниже; вопросы о плане — по ссылке на этом экране. false — прежний путь: результат → 3 вопроса → цена
   resultOffer: true,

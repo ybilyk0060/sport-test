@@ -239,3 +239,8 @@ body.t-brain { font-size: 17px; }
 .b-strong b { font-size: 17px; }
 .b-plan3.tagged { padding-top: 18px; }
 .b-plan3.tagged:not(.rec) .best { left: 12px; right: auto; background: #e5484d; }
+/* Счётчик прошедших тест и способы оплаты (03.12.2026) */
+.b-count { margin: 10px 0 0; text-align: center; font-size: 14.5px; color: var(--muted); }
+.paywall .b-count { margin: 16px 0 0; font-weight: 600; color: var(--ink, #1b2333); }
+.b-paywith { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 10px 0 2px; font-size: 13px; color: var(--muted); }
+.b-paywith i { font-style: normal; font-weight: 700; color: #1b2333; border: 1.5px solid var(--line); border-radius: 8px; padding: 3px 8px; background: #fff; }

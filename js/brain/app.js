@@ -144,10 +144,23 @@ const ART = `<svg class="b-hero-art" viewBox="0 0 200 200" aria-hidden="true"><d
   <circle cx="100" cy="100" r="92" fill="#e3e9ff"/><circle cx="100" cy="100" r="70" fill="url(#bg)"/>
   <g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M62 92l26-22 30 14 22-18"/><path d="M62 92l22 30 34-10 22 16"/><path d="M88 70l-4 52M118 84v28"/></g>
   <g fill="#fff"><circle cx="62" cy="92" r="7"/><circle cx="88" cy="70" r="7"/><circle cx="118" cy="84" r="7"/><circle cx="140" cy="66" r="7"/><circle cx="84" cy="122" r="7"/><circle cx="118" cy="112" r="7"/><circle cx="140" cy="128" r="7"/></g></svg>`;
+// Настоящий счётчик прошедших тест (Supabase). +1 — один раз за прохождение; показ — только если сервер ответил и чисел не меньше CNT.min
+const CNT = B.counter && B.counter.url ? B.counter : null;
+const cntHead = () => ({ apikey: CNT.key, Authorization: `Bearer ${CNT.key}`, 'Content-Type': 'application/json' });
+function counterInc() { if (!CNT || !LIVE) return; try { fetch(CNT.url + 'brain_done_inc', { method: 'POST', headers: cntHead(), body: '{}', keepalive: true }).catch(() => {}); } catch { /* нет */ } }
+function counterShow() {
+  if (!CNT) return;
+  fetch(CNT.url + 'brain_done_stats', { method: 'POST', headers: cntHead(), body: '{}' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (!d || !(Number(d.total) >= (CNT.min || 0))) return;
+    app.querySelectorAll('[data-el=count]').forEach((el) => { el.textContent = '👥 ' + T.land.count(Number(d.total), Number(d.today) || 0); el.hidden = false; });
+  }).catch(() => {});
+}
+
 function landing() {
-  set({ step: 'landing' });
+  set({ step: 'landing' }); setTimeout(counterShow, 0);
   screen(`${langSwitch()}<div class="hero">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1><p class="promise">${esc(T.land.sub)}</p></div>
     <button class="btn" data-act="start">${esc(T.land.cta)}</button>
+    <p class="b-count" data-el="count" hidden></p>
     <ul class="b-facts">${T.land.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul>
     <p class="small muted center">${esc(T.land.note)}</p>
     <div class="grow"></div>
@@ -246,6 +259,7 @@ function finishTest() {
   if (!result) return landing();
   set({ result, testedAt: now, ages: [{ t: now, age: result.brainAge, levels: result.levels, skillAges: result.skillAges }], step: 'result', task: 0, ...(DEAL && !st.dealUntil ? { dealUntil: now + DEAL.minutes * 60000 } : {}) }); // перезагрузка во время подсчёта вернёт на результат
   track('test_done', { age: st.age, brain: result.brainAge, delta: result.delta, ...rawProps(st.raw) });
+  counterInc();
   if (LIVE) sendLead(visitor.sid + '-b', 'brain_test_complete');
   calc(() => result_());
 }
@@ -455,11 +469,13 @@ function paywall(note = '') {
   screen(`${previewBar()}${dealBox}${statsBox}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.lockedNote)}</span></div>
     <div class="paywall" id="paywall"><h2>${esc(L.h)}</h2><p class="muted">${esc(L.lead)}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <ul class="points">${L.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p class="b-count" data-el="count" hidden></p>
     <h3 id="plans">${esc(L.plansH)}</h3>
     <div class="b-plans b-plans3${deal ? ' deal' : ''}" data-el="plans">${B.plans.map(card).join('')}</div>
     <div class="price-card no-disc">
       <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
       <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first(plan0.id))))}</button>
+      <p class="b-paywith"><span>${esc(L.payWith)}</span><i>PayPal</i><i>Apple Pay</i><i>Google Pay</i><i>Visa</i><i>Mastercard</i></p>
       <p class="fine consent-line" data-el="fine">${esc(fineFor(plan0))}</p>
       <p class="small center" data-el="guar">${esc(guarFor(plan0))}</p>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
@@ -501,6 +517,17 @@ function paywall(note = '') {
   }, deal ? 'has-sticky' : '');
   const emailEl = app.querySelector('[data-el=email]');
   emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
+  counterShow();
+  // Поведение на экране оплаты без записи экрана (анонимные события, только в PostHog): глубина прокрутки, фокус на email, вопросы, время до ухода
+  { const t0 = Date.now(); let maxS = 0; const marks = new Set(); let leftSent = false;
+    const onScroll = () => { if (!app.querySelector('#paywall')) return window.removeEventListener('scroll', onScroll);
+      const h = document.documentElement.scrollHeight - innerHeight; const p = h > 0 ? Math.round((scrollY / h) * 100) : 100; if (p > maxS) maxS = p;
+      for (const m of [25, 50, 75, 100]) if (maxS >= m && !marks.has(m)) { marks.add(m); track('pw_scroll', { pct: m, secs: Math.round((Date.now() - t0) / 1000) }); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    emailEl.addEventListener('focus', () => track('pw_email_focus', { secs: Math.round((Date.now() - t0) / 1000) }), { once: true });
+    app.querySelectorAll('details.fold').forEach((d, n) => d.addEventListener('toggle', () => { if (d.open) track('pw_faq_open', { n }); }));
+    const leave = () => { if (leftSent || document.visibilityState !== 'hidden' || !app.querySelector('#paywall')) return; leftSent = true; track('pw_leave', { secs: Math.round((Date.now() - t0) / 1000), scroll: maxS, plan: st.plan }); };
+    document.addEventListener('visibilitychange', leave); }
   const pc = app.querySelector('[data-el=plans]');
   const sticky = app.querySelector('[data-el=sticky]');
   if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc); // плашка с таймером видна, пока планы ниже экрана
