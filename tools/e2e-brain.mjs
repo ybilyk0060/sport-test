@@ -151,45 +151,39 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await page.waitForSelector('.b-age', { timeout: 15000 });
   await shot(page, 'result', true);
   check((await page.locator('#paywall').count()) === 1 && /\?\?/.test(await page.locator('.b-age .num').textContent()), 'после теста результат закрыт: вместо числа ??');
-  check((await page.locator('.b-bars.locked').count()) === 1, 'разбор навыков закрыт до оплаты');
-  check((await page.locator('.b-plan').count()) === 3 && (await page.locator('.b-plan.sel').getAttribute('data-k')) === 'w4', 'три плана, 4 недели выбраны заранее');
+  // Разовая покупка (03.12.2026): «результат готов», бесплатный навык, одна цена без подписки, без таймера и планов
+  check((await page.locator('.b-ready h1').textContent()) === 'Your result is ready', 'экран оплаты начинается с «Your result is ready»');
+  check((await page.locator('.b-free').count()) === 1 && /performs like about \d+/.test(await page.locator('.b-free b').textContent()), 'бесплатно: сильный навык и его возраст');
+  check((await page.locator('.b-stats li').count()) === 4, 'промежуточный результат: 4 измерения');
+  check((await page.locator('.b-plan, [data-el=timer], .sticky-pay, .b-bars.locked').count()) === 0, 'нет планов подписки, таймера, плашки снизу и размытого разбора');
   check((await page.locator('.b-paywith i').count()) === 5, 'способы оплаты у кнопки: PayPal, Apple Pay, Google Pay, Visa, Mastercard');
-  check((await page.locator('.b-stats li').count()) === 4 && (await page.locator('.b-strong').count()) === 1, 'промежуточный результат: 4 измерения и сильный навык');
-  check(/£0\.43/.test(await page.locator('.b-plan.sel .pd b').textContent()) && /£0\.39/.test(await page.locator('.b-plan[data-k=w12] .pd b').textContent()) && /−34%/.test(await page.locator('.b-plan[data-k=w12] .best').textContent()), 'цена за день: 4 недели £0.43, 12 недель со скидкой £0.39 (−34%)');
-  await page.locator('.b-plan[data-k=w12]').click();
-  check(/^Get my result: £32\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && /^£32\.99 now, then £49\.99 every 12 weeks/.test(await page.locator('[data-el=fine]').textContent()), '12 недель: £32.99 сейчас, затем £49.99 каждые 12 недель');
-  await page.locator('.b-plan[data-k=w4]').click();
-  const t0 = await page.locator('[data-el=timer]').textContent(), d0 = await dealUntil(page);
-  check(/^(09|10):\d\d$/.test(t0) && d0 > Date.now(), `таймер 10 минут над результатом: ${t0}`);
-  check(/£31\.99/.test(await page.locator('.b-plan.sel .nm s').textContent()) && /−63%/.test(await page.locator('.b-plan.sel .best').textContent()), 'зачёркнутая обычная цена и скидка −63%');
-  // выбор недели: обычная цена, своё условие продления; затем обратно 4 недели
-  await page.locator('.b-plan[data-k=w1]').click();
-  check(/^Get my result: £9\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && /^£9\.99 now, then £9\.99 every week/.test(await page.locator('[data-el=fine]').textContent()), 'неделя: £9.99 и условие продления каждую неделю');
-  await page.locator('.b-plan[data-k=w4]').click();
-  check((await page.locator('.b-preview').count()) === 1, 'на экране цены плашка предпросмотра');
+  check(/£3\.99/.test(await page.locator('.b-oprice b').textContent()) && /no subscription/.test(await page.locator('.b-oprice span').textContent()), 'цена £3.99, «разово, без подписки»');
   const ctaL = await page.locator('[data-el=paybtn]').textContent(), fineL = await page.locator('[data-el=fine]').textContent();
-  check(/^Get my result: £11\.99$/.test(ctaL), `Лондон → фунты, кнопка с ценой первых 4 недель: ${ctaL}`);
-  check(/£11\.99 for the first 4 weeks, then £31\.99 every 4 weeks until you cancel/.test(fineL), `у кнопки условие продления: ${fineL.slice(0, 100)}`);
-  // перезагрузка возвращает на тот же экран
+  check(/^Unlock my result — £3\.99$/.test(ctaL), `кнопка: ${ctaL}`);
+  check(/^One-off payment of £3\.99\. No subscription, nothing renews\./.test(fineL), `у кнопки: ${fineL.slice(0, 100)}`);
+  check(/Yurii Bilyk/.test(await page.locator('.b-seller').textContent()), 'продавец указан на экране оплаты');
+  check((await page.locator('details.fold').count()) >= 5, 'блок «How we calculate» и вопросы');
+  check((await page.locator('.b-preview').count()) === 1, 'на экране цены плашка предпросмотра');
   await page.reload(); await page.waitForSelector('#paywall');
-  check(/\?\?/.test(await page.locator('.b-age .num').textContent()) && (await dealUntil(page)) === d0, 'после перезагрузки снова закрытый результат, таймер не перезапущен');
+  check(/\?\?/.test(await page.locator('.b-age .num').textContent()), 'после перезагрузки снова закрытый результат');
   await shot(page, 'offer', true);
-  // срок вышел на открытом экране: первые 4 недели по обычной цене, таймера и зачёркнутой цены нет
-  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 3000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
-  await page.reload(); await page.waitForSelector('[data-el=timer]');
-  await page.waitForSelector('[data-el=timer]', { state: 'detached', timeout: 10000 });
-  check(/^Get my result: £31\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && (await page.locator('.b-plan s, .sticky-pay').count()) === 0, 'после таймера обычная цена £15.99, без скидки');
-  check(/^£31\.99 every 4 weeks until you cancel/.test(await page.locator('[data-el=fine]').textContent()), 'после таймера условие: £15.99 каждые 4 недели');
-  await shot(page, 'offer-expired', true);
-  // обратно в срок скидки для остальной проверки
-  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 10 * 60000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
-  await page.reload(); await page.waitForSelector('[data-el=timer]');
   await page.locator('[data-el=paybtn]').scrollIntoViewIfNeeded();
   await shot(page, 'offer-price');
   check((await page.locator('#paywall [data-el=email]').count()) === 0, 'на экране оплаты нет поля email: почту спрашивает только Paddle');
-  await page.locator('[data-el=paybtn]').click(); // сразу в оплату, без email на сайте
+  await page.locator('[data-el=paybtn]').click();
   await page.waitForSelector('[data-act=ok]');
   await shot(page, 'test-pay');
+  await act(page, 'ok').click();
+  // после разовой оплаты: полный результат и предложение тренировок
+  await page.waitForSelector('.b-up');
+  await shot(page, 'full-result', true);
+  check(/^\d+/.test((await page.locator('.b-age .num').textContent()).trim()) && (await page.locator('.b-bars.locked').count()) === 0 && (await page.locator('.b-bars').count()) === 1, 'после разовой оплаты: число возраста и разбор навыков открыты');
+  check((await page.locator('.b-streak').count()) === 0, 'разовая покупка не открывает тренировки');
+  check(/First 4 weeks £11\.99, then £31\.99 every 4 weeks/.test(await page.locator('.b-up p').first().textContent()), 'предложение тренировок: £11.99 первые 4 недели, затем £31.99');
+  await page.reload(); await page.waitForSelector('.b-up');
+  check((await page.locator('#paywall').count()) === 0, 'после перезагрузки результат остаётся открытым');
+  await page.locator('.b-up [data-act=up]').click();
+  await page.waitForSelector('[data-act=ok]');
   await act(page, 'ok').click();
   await page.waitForSelector('.b-streak');
   await shot(page, 'home', true);
@@ -302,14 +296,20 @@ async function langRun(L) {
   await page.waitForTimeout(400);
   await shot(page, p + 'offer', true);
   const cta = await page.locator('[data-el=paybtn]').textContent(), fine = await page.locator('[data-el=fine]').textContent();
-  check(L.cta.test(cta), `${L.lang}: кнопка оплаты: ${cta}`);
-  check(L.fine.test(fine), `${L.lang}: первые 4 недели и цена продления у кнопки: ${fine.slice(0, 140)}`);
-  check(L.price.test(await page.locator('.b-plan.sel .nm small').textContent()), `${L.lang}: цена первых 4 недель крупно`);
+  check(L.cta.test(cta), `${L.lang}: кнопка разовой оплаты: ${cta}`);
+  check(L.fine.test(fine), `${L.lang}: «разово, без подписки» у кнопки: ${fine.slice(0, 140)}`);
+  check(L.price.test(await page.locator('.b-oprice b').textContent()), `${L.lang}: цена крупно`);
   await page.locator('[data-el=paybtn]').scrollIntoViewIfNeeded();
   await shot(page, p + 'offer-price');
   await page.locator('[data-el=paybtn]').click();
   await page.waitForSelector('[data-act=ok]');
   await shot(page, p + 'test-pay');
+  await act(page, 'ok').click();
+  await page.waitForSelector('.b-up');
+  await shot(page, p + 'full-result', true);
+  check(L.up.test(await page.locator('.b-up p').first().textContent()), `${L.lang}: предложение тренировок после разовой покупки`);
+  await page.locator('.b-up [data-act=up]').click();
+  await page.waitForSelector('[data-act=ok]');
   await act(page, 'ok').click();
   await page.waitForSelector('.b-streak');
   await shot(page, p + 'home', true);
@@ -358,9 +358,9 @@ async function langRun(L) {
   }
   await ctx.close();
 }
-await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /14,99\s\$/, cta: /^Узнать результат: 14,99\s\$$/, fine: /14,99\s\$ за первые 4 недели, затем 38,99\s\$ каждые 4 недели, пока не отмените/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
-await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /13,99\s€/, cta: /^Zahlungspflichtig abonnieren$/, fine: /13,99\s€ für die ersten 4 Wochen, danach 36,99\s€ alle 4 Wochen, bis Sie kündigen/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*10,99\s€/ });
-await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /13,99\s€/, cta: /^S’abonner avec obligation de paiement$/, fine: /13,99\s€ pour les 4\s?premières semaines, puis 36,99\s€ toutes les 4\s?semaines jusqu’à la résiliation/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*10,99\s€/ });
+await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /4,99\s\$/, cta: /^Открыть результат — 4,99\s\$$/, fine: /^Разовый платёж 4,99\s\$\. Без подписки/, up: /Первые 4 недели 14,99\s\$, затем 38,99\s\$ каждые 4 недели/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
+await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /4,99\s€/, cta: /^Zahlungspflichtig bestellen – 4,99\s€$/, fine: /^Einmalige Zahlung von 4,99\s€\. Kein Abo/, up: /ersten 4 Wochen 13,99\s€, danach 36,99\s€ alle 4 Wochen/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*10,99\s€/ });
+await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /4,99\s€/, cta: /^Commander avec obligation de paiement – 4,99\s€$/, fine: /^Paiement unique de 4,99\s€\. Aucun abonnement/, up: /4 premières semaines 13,99\s€, puis 36,99\s€ toutes les 4\s?semaines/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*10,99\s€/ });
 
 await browser.close();
 server.close();

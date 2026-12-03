@@ -167,7 +167,9 @@ async function brainReconcile(onlyEmail = "") {
     if (has) continue;
     try {
       const t = (await paddle(`/transactions/${o.provider_txn}`, "GET"))?.data, cd = t?.custom_data || {};
-      const email = String(cd.st_email || "").trim().toLowerCase();
+      let email = String(cd.st_email || "").trim().toLowerCase();
+      // на сайте поля email больше нет (03.12.2026): почта покупателя — из Paddle
+      if (!email && cd.st_product === "brain" && t?.customer_id) { try { email = String((await paddle(`/customers/${t.customer_id}`, "GET"))?.data?.email || "").trim().toLowerCase(); } catch { /* нет */ } }
       if (cd.st_product !== "brain" || !emailOk(email) || (onlyEmail && email !== onlyEmail)) continue;
       const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/brain-test-sub`, { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "activate", email, orderRef: o.order_ref, currency: String(t.currency_code || "USD"), first: Number(cd.st_first) || 0, regular: Number(cd.st_regular) || 0,
@@ -181,6 +183,13 @@ const brainDays = (q: unknown) => BRAIN_DAYS[String((q as Record<string, unknown
 // Письмо после оплаты теста «Возраст мозга»: en, de, fr. Цена, срок, дата продления, ссылка доступа, отмена, гарантия.
 function brainMail(s: Record<string, unknown>, link: string) {
   const L = s.lang === "de" || s.lang === "fr" ? String(s.lang) : "en";
+  // Разовая покупка полного результата (03.12.2026): без подписки и продления
+  if (isOnceSub(s as any)) {
+    const paid1 = money(Number(s.first_amount), String(s.currency), L);
+    if (L === "de") return { subject: "Ihr Ergebnis ist freigeschaltet: Gehirnalter-Test", text: `Vielen Dank! Ihre Zahlung von ${paid1} ist bestätigt. Das ist ein Einmalkauf: kein Abo, keine Verlängerung.\n\nIhr vollständiges Ergebnis auf jedem Gerät öffnen:\n${link}\n\nDer Gehirnalter-Test ist ein Trainingswerkzeug, kein medizinischer Test.\n\nFragen: ${BRAIN_FROM}` };
+    if (L === "fr") return { subject: "Votre résultat est débloqué\u00a0: test d’âge cérébral", text: `Merci\u00a0! Votre paiement de ${paid1} est confirmé. C’est un achat unique\u00a0: aucun abonnement, rien ne se renouvelle.\n\nOuvrez votre résultat complet sur n’importe quel appareil\u00a0:\n${link}\n\nLe test d’âge cérébral est un outil d’entraînement, pas un test médical.\n\nQuestions\u00a0: ${BRAIN_FROM}` };
+    return { subject: "Your result is unlocked: Brain Age Test", text: `Thank you! Your payment of ${paid1} is confirmed. This is a one-off purchase: no subscription, nothing renews.\n\nOpen your full result on any device:\n${link}\n\nBrain Age Test is a training tool, not a medical test.\n\nQuestions: ${BRAIN_FROM}` };
+  }
   const price = money(Number(s.regular_amount) || Number(s.first_amount), String(s.currency), L), days = Number(s.period_days) || 28, w = Math.max(1, Math.round(days / 7));
   // paid — что списано сейчас (первый платёж может быть со скидкой, пока идёт таймер); price — обычная цена продления
   const paid = money(Number(s.first_amount) || Number(s.regular_amount), String(s.currency), L);
@@ -317,7 +326,7 @@ Deno.serve(async (req) => {
           order_ref: orderRef, email, mode: subMode, currency: String(b.currency || "USD").slice(0, 3), provider_sub: order?.provider_sub || null,
           first_amount: Number(b.first) || 0, regular_amount: once ? 0 : Number(b.regular) || 0, period_days: once ? 365 : days,
           started_at: new Date(now).toISOString(), paid_until: new Date(now + (once ? 365 : days) * 86400000).toISOString(),
-          quiz: once ? { ...(clip(b.quiz) || {}), plan: "once" } : brainNew ? { ...(clip(b.quiz) || {}), site: safeSite(String(b.returnTo || "")) } : clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
+          quiz: once ? { ...(clip(b.quiz) || {}), plan: "once", ...(brainNew ? { site: safeSite(String(b.returnTo || "")) } : {}) } : brainNew ? { ...(clip(b.quiz) || {}), site: safeSite(String(b.returnTo || "")) } : clip(b.quiz), results: clip(b.results), lang: ["en", "de", "uk", "fr"].includes(String(b.lang)) ? String(b.lang) : "en",
           site: brainNew ? null : safeSite(String(b.returnTo || "")),
         }).select("*").single();
         if (error) {
@@ -330,7 +339,7 @@ Deno.serve(async (req) => {
       }
       // Подписку создал сервер по оплате, без ответов анкеты: браузер дописывает их при первом заходе
       if (existing && !(existing.quiz && existing.quiz.answers) && !existing.results && b.quiz && b.results) {
-        const { data: upd } = await db.from("sport_test_subscriptions").update({ quiz: isOnceSub(existing) ? { ...(clip(b.quiz) || {}), plan: "once" } : isBrain(existing) ? { ...(clip(b.quiz) || {}), site: existing.quiz.site || null } : clip(b.quiz), results: clip(b.results) }).eq("id", existing.id).select("*").single();
+        const { data: upd } = await db.from("sport_test_subscriptions").update({ quiz: isOnceSub(existing) ? { ...(clip(b.quiz) || {}), plan: "once", ...(isBrain(existing) ? { site: existing.quiz.site || null } : {}) } : isBrain(existing) ? { ...(clip(b.quiz) || {}), site: existing.quiz.site || null } : clip(b.quiz), results: clip(b.results) }).eq("id", existing.id).select("*").single();
         if (upd) sub = upd;
       }
       const token = await issueToken(sub.id);

@@ -277,6 +277,11 @@ CONFIG.brain = {
   // Своя копия функции подписки (тот же код, что sport-test-sub, из ветки brain-age): выкладки функции детских тестов её не задевают
   subFn: 'https://hcnlzndlivlojdqmzbgi.supabase.co/functions/v1/brain-test-sub',
   // Настоящий счётчик прошедших тест (03.12.2026): Supabase «Kids test», функции brain_done_inc / brain_done_stats. Ключ публичный (publishable)
+  // Разовая покупка полного результата (решение Юрия 03.12.2026): главное предложение экрана оплаты, без подписки.
+  // Цены — продукт Paddle pro_01m8vy88rr1zn9mtfsk975dn06; вебхук узнаёт их как разовые (ONCE_PRICES) и открывает результат на 365 дней.
+  // После покупки — предложение тренировок: план 4 недели со вступительной ценой (скидка paywall.discountIds).
+  once: { prices: { USD: 4.99, GBP: 3.99, EUR: 4.99, AUD: 7.99, CAD: 6.99, NZD: 8.99 },
+    ids: { USD: 'pri_01m8vyg2dg3j1qf7cxsj4e33a6', GBP: 'pri_01m8vyg8cxv1j6gndkp96e2f9t', EUR: 'pri_01m8vyh0pbzxt5t9yvf4kjw22n', AUD: 'pri_01m8vyh7808rhm373r13a00rpn', CAD: 'pri_01m8vyhdra2y0vd556dba782g9', NZD: 'pri_01m8vyhtp11259f8v656s55ca9' } },
   counter: { url: 'https://hcnlzndlivlojdqmzbgi.supabase.co/rest/v1/rpc/', key: 'sb_publishable_wrQkgLlvODGr2uVThJBBng_om7Cghh7', min: 50 },
   refundDays: 14,
   // Результат и цена одним экраном (как в «Типе мышления»): после теста сразу число и план с ценой ниже; вопросы о плане — по ссылке на этом экране. false — прежний путь: результат → 3 вопроса → цена

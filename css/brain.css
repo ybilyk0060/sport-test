@@ -257,3 +257,18 @@ body.t-brain { font-size: 17px; }
 @media (prefers-reduced-motion: reduce) { .b-counter .live i { animation: none; } }
 .b-paywith { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 10px 0 2px; font-size: 13px; color: var(--muted); }
 .b-paywith i { font-style: normal; font-weight: 700; color: #1b2333; border: 1.5px solid var(--line); border-radius: 8px; padding: 3px 8px; background: #fff; }
+/* Разовая покупка результата (03.12.2026): «результат готов», бесплатная часть, одна цена */
+.b-ready { text-align: center; display: grid; justify-items: center; gap: 6px; margin: 4px 0 12px; }
+.b-ready .ok { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; font-weight: 900; color: #fff; background: #1f9d63; box-shadow: 0 6px 16px rgba(31, 157, 99, .3); }
+.b-ready h1 { margin: 6px 0 0; font-size: 28px; line-height: 1.15; }
+.b-ready p { margin: 0; }
+.b-free { display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: #e9f6ef; color: #145c40; }
+.b-free span { font-size: 13.5px; font-weight: 600; }
+.b-free b { font-size: 18px; }
+.b-onceprice { display: grid; gap: 10px; }
+.b-oprice { display: grid; justify-items: center; gap: 2px; }
+.b-oprice b { font-size: 40px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.b-oprice span { font-size: 14px; font-weight: 700; color: #1f9d63; }
+.b-seller { margin: 2px 0 0; }
+.b-up { box-shadow: inset 0 0 0 2px var(--accent); }
+.b-up .btn { margin-top: 4px; }

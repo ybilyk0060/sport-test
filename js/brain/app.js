@@ -133,7 +133,10 @@ function toast(text) {
 }
 const cleanUrl = () => { try { history.replaceState(null, '', location.pathname); } catch { /* нет */ } };
 const pushHist = () => { try { history.pushState(null, ''); } catch { /* нет */ } };
-const subActive = () => !!(st.sub && Date.now() < st.sub.paidUntil);
+// Разовая покупка результата (plan 'once', 03.12.2026) открывает только результат; тренировки — подписка
+const ONCE = B.once && B.once.prices && B.once.ids ? B.once : null;
+const isOnce = () => !!(st.sub && st.sub.plan === 'once' && Date.now() < st.sub.paidUntil);
+const subActive = () => !!(st.sub && st.sub.plan !== 'once' && Date.now() < st.sub.paidUntil);
 const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const SK_ICON = { memory: '🧠', focus: '🎯', speed: '⚡', math: '➕' };
 const unit = (id, v) => T.unit[META[id].unit](v);
@@ -356,6 +359,8 @@ function offer(note = '') {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return home();
+  if (isOnce()) return fullResult();
+  if (ONCE && ONCE.prices[CUR] && ONCE.ids[CUR]) return oncePaywall(note);
   if (PW) return paywall(note);
   set({ step: 'offer' });
   const P = T.pay, mins = st.mins || 10, [fa, fb] = focusNames();
@@ -549,10 +554,101 @@ function paywall(note = '') {
   if (!st.shown) { track('paywall_shown', { amount: first(plan0.id), currency: CUR, plan: plan0.id, paywall: 1, plans: 3, deal: deal ? 1 : 0 }); set({ shown: true }); }
 }
 // Предпросмотр: тестовый экран оплаты (настоящих платежей нет, полей карты нет)
+// --- Разовая покупка результата (03.12.2026): польза первой, без таймера и скидок, одна цена «разово, без подписки» ---
+function oncePaywall(note = '') {
+  const r = st.result, O = T.once, L = T.lock, P = T.pay, price = ONCE.prices[CUR];
+  set({ step: 'offer', plan: 'once' });
+  const R = st.raw || {}, num = (v) => Number.isFinite(Number(v));
+  const stats = [
+    R.memory && num(R.memory.span) ? ['memory', L.stat.memory(Math.max(1, Math.floor(Number(R.memory.span))))] : null,
+    R.focus && num(R.focus.acc) ? ['focus', L.stat.focus(Math.round(Number(R.focus.acc) * 100))] : null,
+    R.speed && num(R.speed.rt) ? ['speed', L.stat.speed(Math.round(Number(R.speed.rt)))] : null,
+    R.math && num(R.math.right) ? ['math', L.stat.math(Number(R.math.right))] : null,
+  ].filter(Boolean);
+  const sAge = r.strongest && r.skillAges ? r.skillAges[r.strongest] : null;
+  screen(`${previewBar()}<div class="b-ready"><span class="ok" aria-hidden="true">✓</span><h1>${esc(O.h)}</h1><p class="muted">${esc(O.lead)}</p></div>
+    ${r.strongest && sAge != null ? `<div class="b-free ph-no-capture"><span>${esc(O.freeLbl)}</span><b>${SK_ICON[r.strongest]} ${esc(O.skillFree(T.skills[r.strongest], sAge))}</b></div>` : ''}
+    <div class="b-stats ph-no-capture"><h3>${esc(L.statsH)}</h3><ul>${stats.map(([k, t]) => `<li><i>${SK_ICON[k]}</i>${esc(t)}</li>`).join('')}</ul></div>
+    <div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div></div>
+    <div class="paywall" id="paywall">${note ? `<p class="err">${esc(note)}</p>` : ''}
+    <ul class="points">${O.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="price-card b-onceprice" id="plans" data-el="plans"><div class="b-oprice"><b>${esc(money(price))}</b><span>${esc(O.price)}</span></div>
+      <button class="btn" data-act="pay" data-el="paybtn">${esc(O.cta(money(price)))}</button>
+      <p class="fine consent-line" data-el="fine">${esc(O.fine(money(price)) + (needWithdrawal() ? ' ' + P.instant(false) : ''))}</p>
+      <p class="b-paywith"><span>${esc(L.payWith)}</span><i>PayPal</i><i>Apple Pay</i><i>Google Pay</i><i>Visa</i><i>Mastercard</i></p>
+      <p class="small center muted b-seller">${esc(O.seller)}</p></div>
+    <div class="b-counter" data-el="count" hidden></div>
+    <details class="fold"><summary>${esc(O.howH)}</summary><p>${esc(O.howP)}</p></details>
+    ${O.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
+    <p class="fine">${esc(T.disclaimer)}</p>
+    ${legalLinks()}</div>
+    <button class="link center" data-act="restore">${esc(P.restore)}</button>
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>`, {
+    again: () => retake(),
+    restore: () => restore(),
+    pay: (btn) => {
+      if (btn.disabled) return;
+      btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
+      const email = emailOk(st.email || '') ? st.email : ''; // почту спрашивает Paddle
+      const orderId = newOrderId(visitor.sid) + '-b';
+      set({ email, orderId, orderAt: Date.now(), payAmount: price, payRegular: price, payPlan: 'once', waiver: needWithdrawal() });
+      track('pay_click', { provider: LIVE ? payment.name : 'test', amount: price, plan: 'once', currency: CUR, once: 1 });
+      if (!LIVE) return testPay(orderId);
+      const ret = new URL(location.href); ret.search = ''; ret.hash = '';
+      Promise.resolve(payment.startCheckout({ orderId, amount: price, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular: price, plan: 'once', priceId: ONCE.ids[CUR], description: T.pay.testPayTitle }))
+        .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
+    },
+  });
+  counterShow();
+  { const t0 = Date.now(); let maxS = 0; const marks = new Set(); let leftSent = false;
+    const onScroll = () => { if (!app.querySelector('#paywall')) return window.removeEventListener('scroll', onScroll);
+      const h = document.documentElement.scrollHeight - innerHeight; const p = h > 0 ? Math.round((scrollY / h) * 100) : 100; if (p > maxS) maxS = p;
+      for (const m of [25, 50, 75, 100]) if (maxS >= m && !marks.has(m)) { marks.add(m); track('pw_scroll', { pct: m, secs: Math.round((Date.now() - t0) / 1000) }); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    app.querySelectorAll('details.fold').forEach((d, n) => d.addEventListener('toggle', () => { if (d.open) track('pw_faq_open', { n }); }));
+    const leave = () => { if (leftSent || document.visibilityState !== 'hidden' || !app.querySelector('#paywall')) return; leftSent = true; track('pw_leave', { secs: Math.round((Date.now() - t0) / 1000), scroll: maxS, once: 1 }); };
+    document.addEventListener('visibilitychange', leave); }
+  const pc = app.querySelector('[data-el=plans]');
+  if (pc && !st.priceSeen && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: price, currency: CUR, plan: 'once', once: 1 }); } } }, { threshold: 0.5 }); io.observe(pc); }
+  if (!st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta, locked: 1, once: 1 }); set({ resultShown: true }); }
+  if (!st.shown) { track('paywall_shown', { amount: price, currency: CUR, plan: 'once', once: 1 }); set({ shown: true }); }
+}
+// Полный результат после разовой покупки + предложение тренировок (план 4 недели со вступительной ценой, без таймера)
+function fullResult() {
+  const r = st.result, O = T.once, P = T.pay, L = T.lock;
+  if (!r) return landing();
+  set({ step: 'full' });
+  const up = PW && PW.prices[CUR] && PW.discountIds[CUR] && IDS[CUR] && IDS[CUR][PW.plan], first = up ? PW.prices[CUR] : 0, reg = PRICE[PW && PW.plan];
+  screen(`<h1 class="rtitle">${esc(O.doneH)}</h1>${ageCard(r)}
+    <div class="b-card"><h2>${esc(T.home.skillsH)}</h2>${bars(r)}${extraList()}</div>
+    ${up ? `<div class="b-card b-up"><h2>${esc(O.upH)}</h2><p>${esc(O.upP(money(first), money(reg)))}</p>
+      <button class="btn" data-act="up" data-el="paybtn">${esc(P.cta(money(first)))}</button>
+      <p class="fine consent-line">${esc(L.fine(money(first), money(reg)) + (needWithdrawal() ? ' ' + P.instant(true) : ''))}</p></div>` : ''}
+    <button class="link center" data-act="share">${esc(T.result.share)}</button>
+    <button class="link center" data-act="again">${esc(T.result.again)}</button>
+    <p class="fine">${esc(T.disclaimer)}</p>
+    ${legalLinks()}`, {
+    share: () => share(r),
+    again: () => retake(),
+    up: (btn) => {
+      if (btn.disabled) return;
+      btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000);
+      const email = emailOk(st.email || '') ? st.email : '';
+      const orderId = newOrderId(visitor.sid) + '-b';
+      set({ email, orderId, orderAt: Date.now(), payAmount: first, payRegular: reg, payPlan: PW.plan, plan: PW.plan, waiver: needWithdrawal() });
+      track('pay_click', { provider: LIVE ? payment.name : 'test', amount: first, plan: PW.plan, currency: CUR, upsell: 1 });
+      if (!LIVE) return testPay(orderId);
+      const ret = new URL(location.href); ret.search = ''; ret.hash = '';
+      Promise.resolve(payment.startCheckout({ orderId, amount: first, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular: reg, plan: PW.plan, priceId: IDS[CUR][PW.plan], discountId: PW.discountIds[CUR], description: T.pay.testPayTitle }))
+        .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
+    },
+  });
+  if (!st.fullShown) { track('full_result_shown', { brain: r.brainAge }); set({ fullShown: true }); }
+}
 function testPay(orderId) {
   const p = planOf(st.payPlan), row = (k, v) => `<div class="rowline"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
   screen(`${previewBar()}<h1 class="rtitle">${esc(T.pay.testPayTitle)}</h1>
-    <div class="box">${row(T.pay.planRow, T.pay.plan(p.weeks))}${row(T.sub.price, money(st.payAmount))}${st.email ? row(T.pay.emailRow, st.email) : ''}</div>
+    <div class="box">${row(T.pay.planRow, st.payPlan === 'once' ? T.once.price : T.pay.plan(p.weeks))}${row(T.sub.price, money(st.payAmount))}${st.email ? row(T.pay.emailRow, st.email) : ''}</div>
     <p class="small muted">${esc(T.pay.testNote)}</p>
     <div class="grow"></div><button class="btn" data-act="ok">${esc(T.pay.testOk)}</button><button class="btn ghost" data-act="no">${esc(T.pay.testNo)}</button>`, {
     ok: () => { startSub(orderId); home(); },
@@ -580,15 +676,22 @@ function restore() {
 // --- После оплаты ---
 function activateServer() {
   if (!SERVER || !st.orderId) return Promise.resolve(false);
-  const r = st.result, p = planOf((st.sub && st.sub.plan) || st.payPlan), amount = st.payAmount ?? PRICE[p.id];
+  const r = st.result, once = !!(st.sub && st.sub.plan === 'once'), p = planOf((st.sub && st.sub.plan) || st.payPlan), amount = st.payAmount ?? (once ? ONCE.prices[CUR] : PRICE[p.id]);
   return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: amount, regular: st.payRegular ?? amount, test: false, lang: LANG,
     // Ответы анкеты про сон, спорт и привычки на сервер НЕ уходят: они нужны только для советов на этом устройстве
-    quiz: { product: B.product, plan: p.id, age: st.age, focus: st.focus, mins: st.mins, ...(st.waiver ? { waiver: true } : {}) },
+    quiz: { product: B.product, plan: once ? 'once' : p.id, age: st.age, focus: st.focus, mins: st.mins, ...(st.waiver ? { waiver: true } : {}) },
     results: r ? { product: B.product, brainAge: r.brainAge, levels: r.levels, values: r.values } : { product: B.product } })
     .then((x) => { set({ subToken: x.token, ...(x.email ? { email: x.email } : {}), sub: { ...st.sub, ...subapi.fromServer(x.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
     .catch((e) => { if (e && e.status === 402 && st.sub && !st.sub.test) set({ sub: null, subToken: null }); track('sub_server', { ok: false }); return false; }); // 402: заказ не оплачен или деньги возвращены
 }
 function startSub(orderId) {
+  if (st.payPlan === 'once') { // разовая покупка: результат открыт, подписки нет
+    const now = Date.now(), amount = st.payAmount ?? (ONCE ? ONCE.prices[CUR] : 0);
+    set({ orderId, pending: null, subToken: null, sub: { status: 'active', startedAt: now, paidUntil: now + 365 * DAY, orderId, test: !LIVE, plan: 'once', price: amount, cur: CUR } });
+    track('paid', { provider: LIVE ? payment.name : 'test', amount, currency: CUR, plan: 'once', test: !LIVE, order: orderId });
+    activateServer();
+    return;
+  }
   const now = Date.now(), p = planOf(st.payPlan || st.plan), amount = st.payAmount ?? PRICE[p.id];
   set({ orderId, pending: null, subToken: null, shown: false, sub: { status: 'active', startedAt: now, paidUntil: now + p.weeks * 7 * DAY, orderId, test: !LIVE, plan: p.id, price: st.payRegular ?? amount, cur: CUR } }); // price — цена продления
   track('paid', { provider: LIVE ? payment.name : 'test', amount, currency: CUR, plan: p.id, test: !LIVE, order: orderId });
@@ -791,6 +894,7 @@ function cancelForm() {
 
 function route() {
   if (subActive()) return st.step === 'manage' ? manage() : home();
+  if (isOnce() && st.result) return fullResult();
   if (st.step === 'quiz') return quiz();
   if (st.step === 'tasks') return taskIntro();
   if (st.step === 'result' && st.result) return result_();

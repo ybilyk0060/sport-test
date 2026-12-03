@@ -165,6 +165,23 @@ const en = {
     testOk: 'Pay (test)',
     testNo: 'Cancel',
   },
+  once: {
+    h: 'Your result is ready',
+    lead: 'Your test is scored. Unlock your brain age and the full breakdown of your four skills.',
+    freeLbl: 'Preview: your strongest skill',
+    skillFree: (skill, age) => `${skill}: performs like about ${age}`,
+    points: ['Your brain age', 'Each skill compared with typical results for your age', 'Your results on all 10 tasks', 'Saved, so you can open it on any device'],
+    price: 'one-off payment · no subscription',
+    cta: (p) => `Unlock my result — ${p}`,
+    fine: (p) => `One-off payment of ${p}. No subscription, nothing renews.`,
+    howH: 'How we calculate',
+    howP: 'We compare your results in four areas (memory, attention, reaction speed, mental arithmetic) with typical values for each age, based on well-known patterns from research on cognitive ageing: for example, reaction time and working memory change gradually with age. The comparison values are approximations, not clinical norms, and we refine them as more people take the test. This is not a medical test.',
+    seller: 'Provider: Yurii Bilyk, sole trader, Ukraine · Sale and payment handled by Paddle.com',
+    faq: [['Is this a subscription?', 'No. You pay once and your result stays unlocked. Nothing renews.'], ['Is this a medical test?', 'No. It is an estimate for curiosity and training, not a diagnosis.'], ['How can I pay?', 'With PayPal, Apple Pay, Google Pay or a card.'], ['Do I need an account?', 'No. After paying you get a link by email to open your result on any device.']],
+    doneH: 'Your full result',
+    upH: 'Want to train your weak spots?',
+    upP: (first, reg) => `Training plan: 5 minutes a day, focused on your weakest skills. First 4 weeks ${first}, then ${reg} every 4 weeks. Cancel any time.`,
+  },
   lock: {
     payWith: 'Pay with',
     statsH: 'What your test measured',
@@ -261,7 +278,7 @@ const en = {
   demo: { h: 'Preview shortcuts', lead: 'Only in preview mode. Jump to a screen with a sample result (age 47), without playing.', result: 'Result screen', offer: 'Price screen', day1: 'Member area, day 1', day9: 'Member area, day 9 (re-test)', reset: 'Reset everything' },
   legal: { pricing: 'Pricing', terms: 'Terms', refund: 'Refunds', privacy: 'Privacy', contact: 'Contact' },
   consent: { text: 'We use cookies for analytics and ad measurement only if you agree.', more: 'Details', decline: 'Only necessary', accept: 'Accept' },
-  disclaimer: 'Brain age here is an estimate from four short tasks, for training and curiosity. It is not a medical, psychological or diagnostic assessment and does not predict or prevent any condition.',
+  disclaimer: 'Brain age here is an estimate from the tasks of this test, for training and curiosity. It is not a medical, psychological or diagnostic assessment and does not predict or prevent any condition.',
 };
 
 const ru = {
@@ -415,6 +432,23 @@ const ru = {
     testOk: 'Оплатить (тест)',
     testNo: 'Отмена',
   },
+  once: {
+    h: 'Ваш результат готов',
+    lead: 'Тест посчитан. Откройте возраст мозга и полный разбор четырёх навыков.',
+    freeLbl: 'Уже сейчас: ваш сильный навык',
+    skillFree: (skill, age) => `${skill}: как примерно в ${age} лет`,
+    points: ['Возраст вашего мозга', 'Каждый навык в сравнении с типичными результатами вашего возраста', 'Результаты всех 10 заданий', 'Сохраняется: откроете на любом устройстве'],
+    price: 'разово · без подписки',
+    cta: (p) => `Открыть результат — ${p}`,
+    fine: (p) => `Разовый платёж ${p}. Без подписки, ничего не продлевается.`,
+    howH: 'Как мы считаем',
+    howP: 'Сравниваем ваши результаты в четырёх областях (память, внимание, скорость реакции, счёт в уме) с типичными значениями для каждого возраста. Основа — известные закономерности из исследований когнитивного старения: например, время реакции и рабочая память постепенно меняются с возрастом. Значения для сравнения приближённые, это не клинические нормы; мы уточняем их по мере того, как тест проходит больше людей. Это не медицинский тест.',
+    seller: 'Продавец: Юрий Билык, ФЛП, Украина · Продажа и оплата через Paddle.com',
+    faq: [['Это подписка?', 'Нет. Вы платите один раз, результат остаётся открытым. Ничего не продлевается.'], ['Это медицинский тест?', 'Нет. Это оценка из интереса и для тренировки, а не диагноз.'], ['Как оплатить?', 'PayPal, Apple Pay, Google Pay или картой.'], ['Нужна регистрация?', 'Нет. После оплаты придёт письмо со ссылкой: по ней результат откроется на любом устройстве.']],
+    doneH: 'Ваш полный результат',
+    upH: 'Хотите подтянуть слабые навыки?',
+    upP: (first, reg) => `План тренировок: 5 минут в день с упором на ваши слабые навыки. Первые 4 недели ${first}, затем ${reg} каждые 4 недели. Отмена в любой момент.`,
+  },
   lock: {
     payWith: 'Оплата',
     statsH: 'Что измерил ваш тест',
@@ -511,7 +545,7 @@ const ru = {
   demo: { h: 'Быстрый просмотр экранов', lead: 'Только в предпросмотре. Открывает экран с образцом результата (возраст 47) без прохождения.', result: 'Экран результата', offer: 'Экран цены', day1: 'Кабинет подписчика, день 1', day9: 'Кабинет, день 9 (повторный тест)', reset: 'Сбросить всё' },
   legal: { pricing: 'Цены', terms: 'Условия', refund: 'Возврат', privacy: 'Конфиденциальность', contact: 'Контакты' },
   consent: { text: 'Мы используем cookie для аналитики и измерения рекламы только с вашего согласия.', more: 'Подробнее', decline: 'Только необходимые', accept: 'Принять' },
-  disclaimer: 'Возраст мозга здесь: оценка по четырём коротким заданиям, для тренировки и из интереса. Это не медицинская, психологическая или диагностическая оценка. Она не предсказывает и не предотвращает никаких заболеваний.',
+  disclaimer: 'Возраст мозга здесь: оценка по заданиям этого теста, для тренировки и из интереса. Это не медицинская, психологическая или диагностическая оценка. Она не предсказывает и не предотвращает никаких заболеваний.',
 };
 
 // --- Немецкий. Обращение на «Sie». Кнопка оплаты по требованию ЕС называет обязанность платить («Zahlungspflichtig abonnieren»),
@@ -673,6 +707,23 @@ const de = {
     testOk: 'Bezahlen (Test)',
     testNo: 'Abbrechen',
   },
+  once: {
+    h: 'Ihr Ergebnis ist fertig',
+    lead: 'Ihr Test ist ausgewertet. Schalten Sie Ihr Gehirnalter und die vollständige Auswertung Ihrer vier Fähigkeiten frei.',
+    freeLbl: 'Vorschau: Ihre stärkste Fähigkeit',
+    skillFree: (skill, age) => `${skill}: entspricht etwa ${age} Jahren`,
+    points: ['Ihr Gehirnalter', 'Jede Fähigkeit im Vergleich mit typischen Werten Ihres Alters', 'Ihre Ergebnisse aller 10 Aufgaben', 'Gespeichert, auf jedem Gerät abrufbar'],
+    price: 'einmalig · kein Abo',
+    cta: (p) => `Zahlungspflichtig bestellen – ${p}`, // Pflichtwortlaut der Bestellschaltfläche (§ 312j BGB)
+    fine: (p) => `Einmalige Zahlung von ${p}. Kein Abo, keine Verlängerung.`,
+    howH: 'So rechnen wir',
+    howP: 'Wir vergleichen Ihre Ergebnisse in vier Bereichen (Gedächtnis, Aufmerksamkeit, Reaktionstempo, Kopfrechnen) mit typischen Werten für jedes Alter. Grundlage sind bekannte Muster aus der Forschung zum kognitiven Altern: etwa, dass sich Reaktionszeit und Arbeitsgedächtnis mit dem Alter allmählich verändern. Die Vergleichswerte sind Näherungen, keine klinischen Normen; wir verfeinern sie, je mehr Menschen den Test machen. Kein medizinischer Test.',
+    seller: 'Anbieter: Yurii Bilyk, Einzelunternehmer, Ukraine · Verkauf und Zahlung über Paddle.com',
+    faq: [['Ist das ein Abo?', 'Nein. Sie zahlen einmal, Ihr Ergebnis bleibt freigeschaltet. Nichts verlängert sich.'], ['Ist das ein medizinischer Test?', 'Nein. Es ist eine Schätzung aus Neugier und zum Training, keine Diagnose.'], ['Wie kann ich bezahlen?', 'Mit PayPal, Apple Pay, Google Pay oder Karte.'], ['Brauche ich ein Konto?', 'Nein. Nach der Zahlung erhalten Sie per E-Mail einen Link, mit dem Sie Ihr Ergebnis auf jedem Gerät öffnen.']],
+    doneH: 'Ihr vollständiges Ergebnis',
+    upH: 'Möchten Sie gezielt trainieren?',
+    upP: (first, reg) => `Trainingsplan: 5 Minuten am Tag, mit Fokus auf Ihre schwächsten Fähigkeiten. Die ersten 4 Wochen ${first}, danach ${reg} alle 4 Wochen. Jederzeit kündbar.`,
+  },
   lock: {
     payWith: 'Bezahlen mit',
     statsH: 'Was Ihr Test gemessen hat',
@@ -769,7 +820,7 @@ const de = {
   demo: { h: 'Vorschau-Abkürzungen', lead: 'Nur im Vorschaumodus. Öffnet einen Bildschirm mit Beispielergebnis (Alter 47), ohne zu spielen.', result: 'Ergebnisbildschirm', offer: 'Preisbildschirm', day1: 'Mitgliederbereich, Tag 1', day9: 'Mitgliederbereich, Tag 9 (Wiederholungstest)', reset: 'Alles zurücksetzen' },
   legal: { pricing: 'Preise', terms: 'AGB', refund: 'Widerruf', privacy: 'Datenschutz', contact: 'Impressum' },
   consent: { text: 'Wir verwenden Cookies für Statistik und zur Messung unserer Werbung nur mit Ihrer Zustimmung.', more: 'Details', decline: 'Nur notwendige', accept: 'Akzeptieren' },
-  disclaimer: 'Das Gehirnalter ist hier eine Schätzung aus vier kurzen Aufgaben, zum Training und aus Neugier. Es ist keine medizinische, psychologische oder diagnostische Beurteilung; es sagt keine Erkrankung vorher und verhindert keine.',
+  disclaimer: 'Das Gehirnalter ist hier eine Schätzung aus den Aufgaben dieses Tests, zum Training und aus Neugier. Es ist keine medizinische, psychologische oder diagnostische Beurteilung; es sagt keine Erkrankung vorher und verhindert keine.',
 };
 
 // --- Французский. Обращение на «vous». Перед ? ! : ; и внутри « » стоит узкий неразрывный пробел (NB).
@@ -931,6 +982,23 @@ const fr = {
     testOk: 'Payer (test)',
     testNo: 'Annuler',
   },
+  once: {
+    h: 'Votre résultat est prêt',
+    lead: 'Votre test est évalué. Débloquez votre âge cérébral et l’analyse complète de vos quatre compétences.',
+    freeLbl: 'Aperçu : votre compétence la plus forte',
+    skillFree: (skill, age) => `${skill} : comme à ${age} ans environ`,
+    points: ['Votre âge cérébral', 'Chaque compétence comparée aux valeurs typiques de votre âge', 'Vos résultats aux 10 exercices', 'Enregistré, accessible sur tous vos appareils'],
+    price: 'paiement unique · sans abonnement',
+    cta: (p) => `Commander avec obligation de paiement – ${p}`,
+    fine: (p) => `Paiement unique de ${p}. Aucun abonnement, rien ne se renouvelle.`,
+    howH: 'Notre méthode',
+    howP: 'Nous comparons vos résultats dans quatre domaines (mémoire, attention, vitesse de réaction, calcul mental) avec des valeurs typiques pour chaque âge, fondées sur des tendances connues de la recherche sur le vieillissement cognitif : par exemple, le temps de réaction et la mémoire de travail évoluent progressivement avec l’âge. Ces valeurs de comparaison sont des approximations, pas des normes cliniques ; nous les affinons à mesure que plus de personnes font le test. Ce n’est pas un test médical.',
+    seller: 'Fournisseur : Yurii Bilyk, entrepreneur individuel, Ukraine · Vente et paiement via Paddle.com',
+    faq: [['Est-ce un abonnement ?', 'Non. Vous payez une fois, votre résultat reste débloqué. Rien ne se renouvelle.'], ['Est-ce un test médical ?', 'Non. C’est une estimation, par curiosité et pour s’entraîner, pas un diagnostic.'], ['Comment payer ?', 'Par PayPal, Apple Pay, Google Pay ou carte.'], ['Faut-il un compte ?', 'Non. Après le paiement, vous recevez par e-mail un lien pour ouvrir votre résultat sur n’importe quel appareil.']],
+    doneH: 'Votre résultat complet',
+    upH: 'Envie de vous entraîner de façon ciblée ?',
+    upP: (first, reg) => `Programme d’entraînement : 5 minutes par jour, centré sur vos compétences les plus faibles. Les 4 premières semaines ${first}, puis ${reg} toutes les 4 semaines. Résiliable à tout moment.`,
+  },
   lock: {
     payWith: 'Payer avec',
     statsH: 'Ce que votre test a mesuré',
@@ -1027,7 +1095,7 @@ const fr = {
   demo: { h: 'Raccourcis d’aperçu', lead: 'Uniquement en mode aperçu. Ouvre un écran avec un résultat d’exemple (47 ans), sans jouer.', result: 'Écran de résultat', offer: 'Écran des prix', day1: 'Espace membre, jour 1', day9: 'Espace membre, jour 9 (nouveau test)', reset: 'Tout réinitialiser' },
   legal: { pricing: 'Tarifs', terms: 'CGV', refund: 'Rétractation', privacy: 'Confidentialité', contact: 'Mentions légales' },
   consent: { text: 'Nous utilisons des cookies pour les statistiques et la mesure de nos publicités uniquement avec votre accord.', more: 'Détails', decline: 'Tout refuser', accept: 'Tout accepter' },
-  disclaimer: 'L’âge cérébral est ici une estimation à partir de quatre courts exercices, pour s’entraîner et par curiosité. Ce n’est pas une évaluation médicale, psychologique ou diagnostique, et il ne prédit ni ne prévient aucune maladie.',
+  disclaimer: 'L’âge cérébral est ici une estimation à partir des exercices de ce test, pour s’entraîner et par curiosité. Ce n’est pas une évaluation médicale, psychologique ou diagnostique, et il ne prédit ni ne prévient aucune maladie.',
 };
 
 // Названия языков для переключателя
