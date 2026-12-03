@@ -423,21 +423,41 @@ function offer(note = '') {
 // Закрытый результат: число и разбор скрыты (настоящие значения в разметку не попадают), одна кнопка с ценой,
 // условие продления строкой под кнопкой — до оплаты. После оплаты открывается кабинет: возраст мозга, навыки, тренировка дня.
 function paywall(note = '') {
-  // Цена первых 4 недель со скидкой — только пока идёт таймер (15 минут от первого результата, не перезапускается).
-  // После срока первые 4 недели стоят обычную цену плана (решение Юрия 02.12.2026, вечер).
-  const r = st.result, L = T.lock, P = T.pay, plan = planOf(PW.plan), regular = PRICE[plan.id], deal = dealOn(), first = deal ? PW.prices[CUR] : regular;
-  const pct = Math.round((1 - PW.prices[CUR] / regular) * 100);
-  set({ step: 'offer', plan: plan.id, mins: st.mins || 5 }); // на экране обещаны 5 минут в день; минуты меняются в кабинете
+  // Три плана (1 / 4 / 12 недель), 4 недели выбраны заранее; у каждого крупно цена за день (решение Юрия 03.12.2026).
+  // Цена первых 4 недель со скидкой — только пока идёт таймер (10 минут от первого результата, не перезапускается).
+  // После срока первые 4 недели стоят обычную цену плана. Остальные планы — всегда по обычной цене.
+  // До оплаты открыт промежуточный результат: настоящие измерения теста и сильный навык. Возраст мозга и сравнение с ровесниками закрыты.
+  const r = st.result, L = T.lock, P = T.pay, deal = dealOn();
+  const pwPlan = planOf(PW.plan), pwReg = PRICE[pwPlan.id], pct = Math.round((1 - PW.prices[CUR] / pwReg) * 100);
+  const first = (id) => (deal && id === PW.plan ? PW.prices[CUR] : PRICE[id]); // сумма первого платежа
+  const perDay = (id) => Math.round((first(id) / (planOf(id).weeks * 7)) * 100) / 100;
+  const hasGuar = (p) => p.weeks >= (B.guaranteeMinWeeks || 4);
+  const fineFor = (p) => (p.id === PW.plan ? (deal ? L.fine(money(first(p.id)), money(PRICE[p.id])) : L.fineReg(money(PRICE[p.id]))) : P.fine(money(PRICE[p.id]), p.weeks, '')) + (needWithdrawal() ? ' ' + P.instant(hasGuar(p)) : '');
+  const guarFor = (p) => (hasGuar(p) ? L.guarantee : P.guarantee(false));
+  const plan0 = st.planPicked && B.plans.some((p) => p.id === st.plan) ? planOf(st.plan) : pwPlan;
+  set({ step: 'offer', plan: plan0.id, mins: st.mins || 5 }); // на экране обещаны 5 минут в день; минуты меняются в кабинете
+  // Промежуточный результат: только то, что тест действительно измерил
+  const R = st.raw || {}, num = (v) => Number.isFinite(Number(v));
+  const stats = [
+    R.memory && num(R.memory.span) ? ['memory', L.stat.memory(Math.max(1, Math.floor(Number(R.memory.span))))] : null,
+    R.focus && num(R.focus.acc) ? ['focus', L.stat.focus(Math.round(Number(R.focus.acc) * 100))] : null,
+    R.speed && num(R.speed.rt) ? ['speed', L.stat.speed(Math.round(Number(R.speed.rt)))] : null,
+    R.math && num(R.math.right) ? ['math', L.stat.math(Number(R.math.right))] : null,
+  ].filter(Boolean);
+  const statsBox = `<div class="b-stats ph-no-capture"><h3>${esc(L.statsH)}</h3><ul>${stats.map(([k, t]) => `<li><i>${SK_ICON[k]}</i>${esc(t)}</li>`).join('')}</ul>${r.strongest ? `<p class="b-strong"><span>${esc(T.result.strongest)}</span><b>${SK_ICON[r.strongest]} ${esc(T.skills[r.strongest])}</b></p>` : ''}</div>`;
   const dealBox = deal ? `<div class="b-deal" data-el="deal"><span class="t">${esc(L.dealH(pct))}</span><b class="b-timer" data-el="timer">${mmss(st.dealUntil - Date.now())}</b><span class="n">${esc(P.dealNote)}</span></div>` : '';
-  screen(`${previewBar()}${dealBox}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.ready)}</span></div>
+  const card = (p) => { const sale = deal && p.id === PW.plan;
+    return `<button class="b-plan b-plan3${p.id === plan0.id ? ' sel' : ''}${p.id === PW.plan ? ' rec' : ''}" data-act="plan" data-k="${p.id}">${p.id === PW.plan ? `<span class="best">${esc(sale ? `${L.rec} · −${pct}%` : L.rec)}</span>` : ''}<i class="dot"></i><span class="nm"><b>${esc(P.plan(p.weeks))}</b><small>${sale ? `<s>${esc(money(PRICE[p.id]))}</s> ` : ''}${esc(money(first(p.id)))}${sale ? ` · ${esc(P.then(money(PRICE[p.id]), p.weeks))}` : ''}</small></span><span class="pd"><b>${esc(money(perDay(p.id)))}</b><small>${esc(L.perDay)}</small></span></button>`; };
+  screen(`${previewBar()}${dealBox}${statsBox}<div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div><span class="real">🔒 ${esc(L.lockedNote)}</span></div>
     <div class="paywall" id="paywall"><h2>${esc(L.h)}</h2><p class="muted">${esc(L.lead)}</p>${note ? `<p class="err">${esc(note)}</p>` : ''}
     <ul class="points">${L.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-    <div class="price-card no-disc" data-el="plans">
-      <div class="b-lockprice">${deal ? `<em class="b-pct">−${pct}%</em><s>${esc(money(regular))}</s>` : ''}<b>${esc(money(first))}</b><span>${esc(deal ? L.priceNote : L.priceNoteReg)}</span></div>
+    <h3 id="plans">${esc(L.plansH)}</h3>
+    <div class="b-plans b-plans3${deal ? ' deal' : ''}" data-el="plans">${B.plans.map(card).join('')}</div>
+    <div class="price-card no-disc">
       <label class="email-field"><span class="small">${esc(P.emailLabel)}</span><input class="field" type="email" inputmode="email" autocomplete="email" data-el="email" value="${esc(st.email || '')}" maxlength="120" placeholder="${esc(P.emailPh)}"></label>
-      <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first)))}</button>
-      <p class="fine consent-line" data-el="fine">${esc(deal ? L.fine(money(first), money(regular)) : L.fineReg(money(regular)))}${needWithdrawal() ? ' ' + esc(P.instant(true)) : ''}</p>
-      <p class="small center">${esc(L.guarantee)}</p>
+      <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first(plan0.id))))}</button>
+      <p class="fine consent-line" data-el="fine">${esc(fineFor(plan0))}</p>
+      <p class="small center" data-el="guar">${esc(guarFor(plan0))}</p>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
     <h3>${esc(T.result.locked)}</h3>${bars(r, true)}
     <h3>${esc(P.weeksH)}</h3><ol class="b-weeks">${P.weekPlan(...focusNames()).map((x, n) => `<li><b>${esc(P.week(n + 1))}</b><span>${esc(x)}</span></li>`).join('')}</ol>
@@ -446,10 +466,18 @@ function paywall(note = '') {
     ${legalLinks()}</div>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
     <button class="link center" data-act="again">${esc(T.result.again)}</button>
-    ${deal ? `<div class="sticky-pay deal" data-el="sticky"><div class="sd"><em>−${pct}%</em><b class="b-timer" data-el="stimer">${mmss(st.dealUntil - Date.now())}</b><small><s>${esc(money(regular))}</s> <i>${esc(money(first))}</i></small></div><button class="btn" data-act="toprice">${esc(L.stickyBtn)}</button></div>` : ''}`, {
+    ${deal ? `<div class="sticky-pay deal" data-el="sticky"><div class="sd"><em>−${pct}%</em><b class="b-timer" data-el="stimer">${mmss(st.dealUntil - Date.now())}</b><small><s>${esc(money(pwReg))}</s> <i>${esc(money(PW.prices[CUR]))}</i></small></div><button class="btn" data-act="toprice">${esc(L.stickyBtn)}</button></div>` : ''}`, {
     again: () => retake(),
     restore: () => restore(),
-    toprice: () => { track('sticky_click'); const c = app.querySelector('[data-el=plans]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+    toprice: () => { track('sticky_click'); const c = app.querySelector('#plans'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    plan: (el) => {
+      const p = planOf(el.dataset.k);
+      set({ plan: p.id, planPicked: true }); track('plan_pick', { plan: p.id, amount: first(p.id), currency: CUR, paywall: 1 });
+      app.querySelectorAll('.b-plan').forEach((x) => x.classList.toggle('sel', x.dataset.k === p.id));
+      app.querySelector('[data-el=fine]').textContent = fineFor(p);
+      app.querySelector('[data-el=guar]').textContent = guarFor(p);
+      app.querySelector('[data-el=paybtn]').textContent = L.cta(money(first(p.id)));
+    },
     pay: (btn) => {
       const emailEl = app.querySelector('[data-el=email]'), email = emailEl.value.trim();
       if (!emailOk(email)) { emailEl.focus(); emailEl.scrollIntoView({ block: 'center' }); toast(P.emailBad); return; }
@@ -457,12 +485,13 @@ function paywall(note = '') {
       // Срок скидки вышел, пока экран был открыт: показываем обычную цену и не берём деньги по устаревшей
       if (deal && !dealOn()) { offer(); toast(P.dealOver); return; }
       btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); // двойное нажатие не создаёт два заказа
+      const plan = planOf(st.plan), amount = first(plan.id), regular = PRICE[plan.id], disc = deal && plan.id === PW.plan;
       const orderId = newOrderId(visitor.sid) + '-b';
-      set({ email, orderId, orderAt: Date.now(), payAmount: first, payRegular: regular, payPlan: plan.id, waiver: needWithdrawal() });
-      track('pay_click', { provider: LIVE ? payment.name : 'test', amount: first, plan: plan.id, currency: CUR, paywall: 1, deal: deal ? 1 : 0 });
+      set({ email, orderId, orderAt: Date.now(), payAmount: amount, payRegular: regular, payPlan: plan.id, waiver: needWithdrawal() });
+      track('pay_click', { provider: LIVE ? payment.name : 'test', amount, plan: plan.id, currency: CUR, paywall: 1, deal: disc ? 1 : 0 });
       if (!LIVE) return testPay(orderId);
       const ret = new URL(location.href); ret.search = ''; ret.hash = '';
-      Promise.resolve(payment.startCheckout({ orderId, amount: first, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], ...(deal ? { discountId: PW.discountIds[CUR] } : {}), description: T.pay.testPayTitle }))
+      Promise.resolve(payment.startCheckout({ orderId, amount, currency: CUR, lang: LANG, email, returnUrl: ret.toString(), product: B.product, regular, plan: plan.id, priceId: IDS[CUR][plan.id], ...(disc ? { discountId: PW.discountIds[CUR] } : {}), description: T.pay.testPayTitle }))
         .catch(() => { track('pay_error', { provider: payment.name }); toast(P.payError); });
     },
   }, deal ? 'has-sticky' : '');
@@ -470,8 +499,8 @@ function paywall(note = '') {
   emailEl.addEventListener('input', () => set({ email: emailEl.value.trim().slice(0, 120) }));
   const pc = app.querySelector('[data-el=plans]');
   const sticky = app.querySelector('[data-el=sticky]');
-  if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc); // плашка с таймером видна, пока цена ниже экрана
-  if (pc && !st.priceSeen && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first, currency: CUR, plan: plan.id, paywall: 1, deal: deal ? 1 : 0 }); } } }, { threshold: 0.5 }); io.observe(pc); }
+  if (pc && sticky && 'IntersectionObserver' in window) new IntersectionObserver((es) => { const e = es[es.length - 1]; sticky.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top > 0); }, { threshold: 0.05 }).observe(pc); // плашка с таймером видна, пока планы ниже экрана
+  if (pc && !st.priceSeen && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (!st.priceSeen) { set({ priceSeen: true }); track('price_seen', { amount: first(plan0.id), currency: CUR, plan: plan0.id, paywall: 1, plans: 3, deal: deal ? 1 : 0 }); } } }, { threshold: 0.5 }); io.observe(pc); }
   if (deal) {
     const tEl = app.querySelector('[data-el=timer]'), sEl = app.querySelector('[data-el=stimer]');
     const tick = setInterval(() => {
@@ -482,7 +511,7 @@ function paywall(note = '') {
     }, 500);
   }
   if (!st.resultShown) { track('result_shown', { brain: r.brainAge, delta: r.delta, locked: 1 }); set({ resultShown: true }); }
-  if (!st.shown) { track('paywall_shown', { amount: first, currency: CUR, plan: plan.id, paywall: 1, deal: deal ? 1 : 0 }); set({ shown: true }); }
+  if (!st.shown) { track('paywall_shown', { amount: first(plan0.id), currency: CUR, plan: plan0.id, paywall: 1, plans: 3, deal: deal ? 1 : 0 }); set({ shown: true }); }
 }
 // Предпросмотр: тестовый экран оплаты (настоящих платежей нет, полей карты нет)
 function testPay(orderId) {

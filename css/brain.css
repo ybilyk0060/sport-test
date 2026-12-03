@@ -219,3 +219,21 @@ body.t-brain { font-size: 17px; }
 
 /* У недельного плана гарантии нет: плашку не показываем вовсе, чтобы не пугать лишним текстом у кнопки (гарантия видна у планов на 4 и 12 недель) */
 .b-guar.off { display: none; }
+/* Экран оплаты с тремя планами (03.12.2026): цена за день крупно справа, рекомендуемый план выделен */
+.b-plan3 .pd { display: grid; justify-items: end; gap: 0; }
+.b-plan3 .pd b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.b-plan3 .pd small { font-size: 12.5px; color: var(--muted); }
+.b-plan3 .nm small s { color: var(--muted); }
+.b-plan3.rec { padding-top: 18px; }
+.b-plan3.rec .best { left: 12px; right: auto; background: #e5484d; }
+.b-plans3 { margin-top: 14px; }
+/* Промежуточный результат: что измерил тест */
+.b-stats { background: var(--card); border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--line); padding: 14px 16px; }
+.b-stats h3 { margin: 0 0 8px; font-size: 17px; }
+.b-stats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.b-stats li { display: flex; gap: 10px; align-items: center; font-size: 16px; line-height: 1.3; }
+.b-stats li i { font-style: normal; width: 22px; text-align: center; }
+.b-stats li::before { content: none; }
+.b-strong { margin: 12px 0 0; display: flex; justify-content: space-between; gap: 10px; align-items: center; background: #e9f6ef; color: #145c40; border-radius: 12px; padding: 10px 12px; }
+.b-strong span { font-size: 14px; }
+.b-strong b { font-size: 17px; }
