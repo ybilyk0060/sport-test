@@ -153,7 +153,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   check((await page.locator('#paywall').count()) === 1 && /\?\?/.test(await page.locator('.b-age .num').textContent()), 'после теста результат закрыт: вместо числа ??');
   // Разовая покупка (03.12.2026): «результат готов», бесплатный навык, одна цена без подписки, без таймера и планов
   check((await page.locator('.b-ready h1').textContent()) === 'Your result is ready', 'экран оплаты начинается с «Your result is ready»');
-  check((await page.locator('.b-free').count()) === 1 && /performs like about \d+/.test(await page.locator('.b-free b').textContent()), 'бесплатно: сильный навык и его возраст');
+  check((await page.locator('.b-free').count()) === 1 && /performs like about age \d+/.test(await page.locator('.b-free b').textContent()), 'бесплатно: сильный навык и его возраст');
   check((await page.locator('.b-stats li').count()) === 4, 'промежуточный результат: 4 измерения');
   check((await page.locator('.b-plan, [data-el=timer], .sticky-pay, .b-bars.locked').count()) === 0, 'нет планов подписки, таймера, плашки снизу и размытого разбора');
   check((await page.locator('.b-paywith i').count()) === 5, 'способы оплаты у кнопки: PayPal, Apple Pay, Google Pay, Visa, Mastercard');
@@ -236,7 +236,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   const { ctx, page } = await newPage('America/New_York', 'en-US');
   await page.goto(base + '?demo=offer');
   await page.waitForSelector('#paywall');
-  check(/\$38\.99/.test(await page.locator('[data-el=paybtn]').textContent()) && /\$38\.99 every 4 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'Нью-Йорк → доллары; без срока скидки $19.99 каждые 4 недели');
+  check(/\$4\.99/.test(await page.locator('[data-el=paybtn]').textContent()) && /One-off payment of \$4\.99/.test(await page.locator('[data-el=fine]').textContent()), 'Нью-Йорк → доллары: разово $4.99');
   await page.goto(base + '?demo=paid&day=9&fast=1');
   await page.waitForSelector('.b-streak');
   check((await page.locator('[data-act=retest]').count()) === 1, 'на 9-й день доступен повторный тест');

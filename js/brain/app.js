@@ -557,7 +557,7 @@ function paywall(note = '') {
 // --- Разовая покупка результата (03.12.2026): польза первой, без таймера и скидок, одна цена «разово, без подписки» ---
 function oncePaywall(note = '') {
   const r = st.result, O = T.once, L = T.lock, P = T.pay, price = ONCE.prices[CUR];
-  set({ step: 'offer', plan: 'once' });
+  set({ step: 'offer', plan: 'once', mins: st.mins || 5 }); // в предложении тренировок обещаны 5 минут в день
   const R = st.raw || {}, num = (v) => Number.isFinite(Number(v));
   const stats = [
     R.memory && num(R.memory.span) ? ['memory', L.stat.memory(Math.max(1, Math.floor(Number(R.memory.span))))] : null,
@@ -924,8 +924,9 @@ function demoGo(kind, day = 1) {
   if (!st.result) { const result = score(SAMPLE, age); set({ age, raw: SAMPLE, result, testedAt: now, ages: [{ t: now, age: result.brainAge, levels: result.levels, skillAges: result.skillAges }], focus: result.order.slice(-2), mins: 10, when: 0, quiz: { sleep: 1, move: 1, learn: 1, read: 1 } }); }
   if (kind === 'paid') {
     const t0 = now - (day - 1) * DAY; // «N-й день подписки»: первый замер сдвигаем к её началу, иначе повторный тест не откроется
-    set({ payPlan: st.plan, payAmount: PRICE[st.plan], testedAt: Math.min(st.testedAt || t0, t0), ages: st.ages.map((x, i) => (i === 0 ? { ...x, t: Math.min(x.t, t0) } : x)),
-      sub: { status: 'active', startedAt: t0, paidUntil: now + 28 * DAY, test: true, plan: st.plan, price: PRICE[st.plan], cur: CUR } });
+    const dp = PRICE[st.plan] ? st.plan : (PW ? PW.plan : B.defaultPlan); // демо подписки: план подписки, не разовая покупка
+    set({ plan: dp, payPlan: dp, payAmount: PRICE[dp], testedAt: Math.min(st.testedAt || t0, t0), ages: st.ages.map((x, i) => (i === 0 ? { ...x, t: Math.min(x.t, t0) } : x)),
+      sub: { status: 'active', startedAt: t0, paidUntil: now + 28 * DAY, test: true, plan: dp, price: PRICE[dp], cur: CUR } });
     return home();
   }
   set({ sub: null });

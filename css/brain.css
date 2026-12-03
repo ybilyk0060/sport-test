@@ -201,7 +201,7 @@ body.t-brain { font-size: 17px; }
 /* Этап недели и новые игры в кабинете */
 .b-stage { margin: -4px 0 8px; font-size: 15px; }
 .b-new { margin: 0 0 8px; color: #145c40; font-weight: 600; }
-.b-glist .b-lock { white-space: nowrap; }
+.b-glist .b-lock { white-space: normal; text-align: right; font-size: 13px; max-width: 112px; } /* длинные подписи (ru) не раздвигают страницу вбок */
 
 /* Скидка на первый платёж с настоящим таймером: таймер крупно, цена мельче */
 .b-deal { display: grid; justify-items: center; gap: 2px; text-align: center; background: #fff6e0; border-radius: 18px; padding: 14px 16px 12px; box-shadow: inset 0 0 0 2px #f2c14e; }

@@ -166,10 +166,11 @@ const en = {
     testNo: 'Cancel',
   },
   once: {
+    instant: 'Access starts right away, so the 14-day right of withdrawal ends once your result opens.',
     h: 'Your result is ready',
     lead: 'Your test is scored. Unlock your brain age and the full breakdown of your four skills.',
     freeLbl: 'Preview: your strongest skill',
-    skillFree: (skill, age) => `${skill}: performs like about ${age}`,
+    skillFree: (skill, age) => `${skill}: performs like about age ${age}`,
     points: ['Your brain age', 'Each skill compared with typical results for your age', 'Your results on all 10 tasks', 'Saved, so you can open it on any device'],
     price: 'one-off payment · no subscription',
     cta: (p) => `Unlock my result — ${p}`,
@@ -433,6 +434,7 @@ const ru = {
     testNo: 'Отмена',
   },
   once: {
+    instant: 'Доступ открывается сразу, поэтому 14-дневное право на отказ заканчивается, как только откроется результат.',
     h: 'Ваш результат готов',
     lead: 'Тест посчитан. Откройте возраст мозга и полный разбор четырёх навыков.',
     freeLbl: 'Уже сейчас: ваш сильный навык',
@@ -708,6 +710,7 @@ const de = {
     testNo: 'Abbrechen',
   },
   once: {
+    instant: 'Der Zugang beginnt sofort; Ihr 14-tägiges Widerrufsrecht erlischt, sobald Ihr Ergebnis freigeschaltet ist.',
     h: 'Ihr Ergebnis ist fertig',
     lead: 'Ihr Test ist ausgewertet. Schalten Sie Ihr Gehirnalter und die vollständige Auswertung Ihrer vier Fähigkeiten frei.',
     freeLbl: 'Vorschau: Ihre stärkste Fähigkeit',
@@ -983,6 +986,7 @@ const fr = {
     testNo: 'Annuler',
   },
   once: {
+    instant: 'L’accès commence immédiatement : votre droit de rétractation de 14 jours prend fin dès l’ouverture de votre résultat.',
     h: 'Votre résultat est prêt',
     lead: 'Votre test est évalué. Débloquez votre âge cérébral et l’analyse complète de vos quatre compétences.',
     freeLbl: 'Aperçu : votre compétence la plus forte',
