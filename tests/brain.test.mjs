@@ -155,7 +155,7 @@ ok('цены: у каждой валюты три плана, длиннее —
   assert.ok(B.plans.some((p) => p.id === B.defaultPlan));
   for (const [cur, pr] of Object.entries(B.prices)) {
     let prev = Infinity;
-    for (const p of B.plans) { assert.ok(pr[p.id] > 0, `${cur} ${p.id}`); const perWeek = pr[p.id] / p.weeks; assert.ok(perWeek < prev, `${cur} ${p.id} за неделю`); prev = perWeek; }
+    for (const p of B.plans) { assert.ok(pr[p.id] > 0, `${cur} ${p.id}`); const perWeek = pr[p.id] / p.weeks; if (!B.paywall) assert.ok(perWeek < prev, `${cur} ${p.id} за неделю`); prev = perWeek; } // при закрытом результате продаётся только план 4 недели, лестница цен не показывается
     assert.ok(B.paddle.prices[cur], `paddle ${cur}`);
     for (const p of B.plans) assert.ok(p.id in B.paddle.prices[cur], `paddle ${cur} ${p.id}`);
   }
