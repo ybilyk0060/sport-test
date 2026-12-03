@@ -67,6 +67,11 @@ body.t-brain { font-size: 17px; }
 .gbtn[disabled] { opacity: .45; }
 .gbtn.num { font-size: 28px; font-variant-numeric: tabular-nums; }
 .gbtn.miss { box-shadow: inset 0 0 0 3px var(--warn); }
+.gbtn.hit { transform: scale(.95); background: #e8f0ff; }
+.gbtn { transition: transform .08s, background .12s; }
+.g-big.pop { animation: g-pop .18s ease-out; }
+@keyframes g-pop { from { transform: scale(.9); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+.g-big.word { -webkit-text-stroke: .5px rgba(0, 0, 0, .18); }
 .g-two.tall .gbtn { min-height: 150px; font-size: 34px; }
 .tiles { display: grid; grid-template-columns: repeat(var(--side), 1fr); gap: 8px; width: min(100%, 380px); margin: 0 auto; }
 .tile { aspect-ratio: 1; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); touch-action: manipulation; }

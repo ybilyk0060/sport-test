@@ -43,7 +43,7 @@ function control() {
     if (c.stopped) return rej(new Stopped());
     let t = 0;
     const off = () => { el.removeEventListener('pointerdown', on); c.offs.delete(off); c.rejects.delete(rej); if (t) { clearTimeout(t); c.timers.delete(t); } };
-    const on = (e) => { const b = e.target.closest('[data-k]'); if (!b || !el.contains(b) || b.disabled) return; e.preventDefault(); off(); res({ k: b.dataset.k, t: now(), el: b }); };
+    const on = (e) => { const b = e.target.closest('[data-k]'); if (!b || !el.contains(b) || b.disabled) return; e.preventDefault(); off(); if (b.classList.contains('gbtn')) hit(b); res({ k: b.dataset.k, t: now(), el: b }); }; // нажатие видно на любой кнопке ответа
     el.addEventListener('pointerdown', on);
     c.offs.add(off); c.rejects.add(rej);
     if (ms) { t = setTimeout(() => { off(); res(null); }, ms); c.timers.add(t); }
@@ -69,7 +69,9 @@ function clock(c, ui, ms) {
   ui.bar(1);
   return left;
 }
-const flash = (el, cls) => { el.classList.remove('ok', 'bad'); void el.offsetWidth; el.classList.add(cls); };
+// Отклик на ответ: рамка мигает и гаснет, чтобы два одинаковых задания подряд не выглядели как «нажатие не сработало»
+const flash = (el, cls) => { el.classList.remove('ok', 'bad'); void el.offsetWidth; el.classList.add(cls); clearTimeout(el.__fl); el.__fl = setTimeout(() => el.classList.remove(cls), 380); };
+const hit = (btn) => { btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 260); };
 
 // ---------- 1. Память: плитки ----------
 // Показываем узор из N плиток, прячем, просим отметить. Уровень растёт, пока получается. В тесте две ошибки на одном уровне — конец.
@@ -355,17 +357,17 @@ async function pairs(c, root, { T, level, fast }) {
 async function stroop(c, root, { T, fast }) {
   const G = T.games.stroop, ui = frame(root, G.name);
   const left = clock(c, ui, fast ? 4000 : 45000);
-  const INK = { red: '#d92d20', blue: '#2e5bff', green: '#12915a', yellow: '#b98900' }, keys = Object.keys(INK);
+  const INK = { red: '#d92d20', blue: '#2e5bff', green: '#12915a', yellow: '#f2b900' }, keys = Object.keys(INK); // жёлтый яркий (замечание владельца 03.12)
   let right = 0, wrong = 0;
   ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-big word" data-el="w"></div><div class="g-three four" data-el="ops">${keys.map((k) => `<button class="gbtn word" data-k="${k}">${esc(G.colors[k])}</button>`).join('')}</div>`;
   const w = ui.body.querySelector('[data-el=w]'), ops = ui.body.querySelector('[data-el=ops]');
   while (left() > 0) {
     const ink = pick(keys), word = Math.random() < 0.25 ? ink : pick(keys.filter((k) => k !== ink));
-    w.textContent = G.colors[word]; w.style.color = INK[ink];
+    w.textContent = G.colors[word]; w.style.color = INK[ink]; w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); // новое слово заметно, даже если совпало с прошлым
     ui.count(String(right));
     const tap = await c.tap(ops, left() + 50);
     if (!tap) break;
-    if (tap.k === ink) { right++; flash(w, 'ok'); } else { wrong++; flash(w, 'bad'); tap.el.classList.add('miss'); await c.sleep(350); tap.el.classList.remove('miss'); }
+    if (tap.k === ink) { right++; flash(w, 'ok'); await c.sleep(160); } else { wrong++; flash(w, 'bad'); tap.el.classList.add('miss'); await c.sleep(350); tap.el.classList.remove('miss'); }
   }
   const net = Math.max(0, right - wrong);
   return { raw: { right, wrong }, main: net, points: net * 6, level: net };
