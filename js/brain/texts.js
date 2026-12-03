@@ -15,16 +15,16 @@ const daysRu = (n) => pl(n, 'день', 'дня', 'дней');
 
 const en = {
   lang: 'en',
-  title: 'Brain Age Test: memory, focus, speed and mental math in 4 minutes',
+  title: 'Brain Age Test: a detailed test of memory, attention, speed, logic and mental math',
   brand: 'Brain Age Test',
   common: { back: 'Back', next: 'Continue', skip: 'Skip', start: 'Start', close: 'Close', copied: 'Copied' },
   skills: { memory: 'Memory', focus: 'Focus', speed: 'Speed', math: 'Mental math' },
   land: {
-    kicker: '4-minute test',
+    kicker: 'Detailed test · 10 tasks',
     h1: 'How old is your brain today?',
-    sub: 'Four short tasks check your memory, focus, speed and mental math. Your brain age appears on screen right after.',
+    sub: 'Ten tasks check your memory, attention, reaction speed, logic and mental math, and work out the age your brain performs like.',
     cta: 'Start the test',
-    facts: [['4 tasks', 'memory, focus, speed, math'], ['4 minutes', 'on your phone, no sign-up'], ['1 number', 'your brain age today']],
+    facts: [['10 tasks', 'memory, attention, speed, logic, math'], ['10–12 minutes', 'on your phone, no sign-up'], ['Brain age', 'and a profile of your skills']],
     note: 'A self-check for curiosity and training. Not a medical or diagnostic test.',
   },
   quiz: {
@@ -45,7 +45,7 @@ const en = {
     info: {
       h: 'Good to know',
       p: 'Memory, focus and speed tasks get easier with regular practice. Short daily sessions tend to work better than rare long ones.',
-      note: 'Next: four short tasks. Your answers so far do not change your score. Only the tasks do.',
+      note: 'Next: ten tasks, about 10 minutes. Your answers so far do not change your score. Only the tasks do.',
     },
   },
   tasks: {
@@ -258,16 +258,16 @@ const en = {
 
 const ru = {
   lang: 'ru',
-  title: 'Тест «Возраст мозга»: память, внимание, скорость и счёт за 4 минуты',
+  title: 'Тест «Возраст мозга»: подробная проверка памяти, внимания, скорости, логики и счёта',
   brand: 'Тест «Возраст мозга»',
   common: { back: 'Назад', next: 'Продолжить', skip: 'Пропустить', start: 'Начать', close: 'Закрыть', copied: 'Скопировано' },
   skills: { memory: 'Память', focus: 'Внимание', speed: 'Скорость', math: 'Счёт в уме' },
   land: {
-    kicker: 'Тест на 4 минуты',
+    kicker: 'Подробный тест · 10 заданий',
     h1: 'Сколько лет вашему мозгу сегодня?',
-    sub: 'Четыре коротких задания проверят память, внимание, скорость и счёт в уме. Возраст мозга появится на экране сразу после них.',
+    sub: 'Десять заданий проверят память, внимание, скорость реакции, логику и счёт в уме и определят, какому возрасту соответствует работа вашего мозга.',
     cta: 'Начать тест',
-    facts: [['4 задания', 'память, внимание, скорость, счёт'], ['4 минуты', 'на телефоне, без регистрации'], ['1 число', 'возраст вашего мозга сегодня']],
+    facts: [['10 заданий', 'память, внимание, скорость, логика, счёт'], ['10–12 минут', 'на телефоне, без регистрации'], ['Возраст мозга', 'и профиль ваших навыков']],
     note: 'Проверка себя из интереса и для тренировки. Это не медицинский и не диагностический тест.',
   },
   quiz: {
@@ -288,7 +288,7 @@ const ru = {
     info: {
       h: 'Полезно знать',
       p: 'Задания на память, внимание и скорость становятся легче при регулярной практике. Короткие ежедневные занятия обычно работают лучше, чем редкие длинные.',
-      note: 'Дальше четыре коротких задания. Ответы анкеты на результат не влияют. Влияют только задания.',
+      note: 'Дальше десять заданий, около 10 минут. Ответы анкеты на результат не влияют. Влияют только задания.',
     },
   },
   tasks: {
@@ -508,16 +508,16 @@ const comma = (n) => String(n).replace('.', ',');
 
 const de = {
   lang: 'de',
-  title: 'Gehirnalter-Test: Gedächtnis, Fokus, Tempo und Kopfrechnen in 4 Minuten',
+  title: 'Gehirnalter-Test: ausführlicher Test für Gedächtnis, Konzentration, Tempo, Logik und Kopfrechnen',
   brand: 'Gehirnalter-Test',
   common: { back: 'Zurück', next: 'Weiter', skip: 'Überspringen', start: 'Start', close: 'Schließen', copied: 'Kopiert' },
   skills: { memory: 'Gedächtnis', focus: 'Fokus', speed: 'Tempo', math: 'Kopfrechnen' },
   land: {
-    kicker: '4-Minuten-Test',
+    kicker: 'Ausführlicher Test · 10 Aufgaben',
     h1: 'Wie alt ist Ihr Gehirn heute?',
-    sub: 'Vier kurze Aufgaben prüfen Gedächtnis, Konzentration, Tempo und Kopfrechnen. Ihr Gehirnalter erscheint direkt danach auf dem Bildschirm.',
+    sub: 'Zehn Aufgaben prüfen Gedächtnis, Konzentration, Reaktionstempo, Logik und Kopfrechnen und ermitteln, welchem Alter die Leistung Ihres Gehirns entspricht.',
     cta: 'Test starten',
-    facts: [['4 Aufgaben', 'Gedächtnis, Fokus, Tempo, Rechnen'], ['4 Minuten', 'am Handy, ohne Anmeldung'], ['1 Zahl', 'Ihr Gehirnalter heute']],
+    facts: [['10 Aufgaben', 'Gedächtnis, Fokus, Tempo, Logik, Rechnen'], ['10–12 Minuten', 'am Handy, ohne Anmeldung'], ['Gehirnalter', 'und Ihr Fähigkeitsprofil']],
     note: 'Ein Selbsttest aus Neugier und zum Training. Kein medizinischer oder diagnostischer Test.',
   },
   quiz: {
@@ -538,7 +538,7 @@ const de = {
     info: {
       h: 'Gut zu wissen',
       p: 'Aufgaben für Gedächtnis, Konzentration und Tempo fallen mit regelmäßiger Übung leichter. Kurze tägliche Einheiten bringen meist mehr als seltene lange.',
-      note: 'Als Nächstes: vier kurze Aufgaben. Ihre bisherigen Antworten ändern das Ergebnis nicht. Nur die Aufgaben zählen.',
+      note: 'Als Nächstes: zehn Aufgaben, etwa 10 Minuten. Ihre bisherigen Antworten ändern das Ergebnis nicht. Nur die Aufgaben zählen.',
     },
   },
   tasks: {
@@ -758,16 +758,16 @@ const daysFr = (n) => (n === 1 ? '1 jour' : `${n} jours`);
 
 const fr = {
   lang: 'fr',
-  title: `Test d’âge cérébral${NB}: mémoire, attention, vitesse et calcul mental en 4 minutes`,
+  title: `Test d’âge cérébral${NB}: un test détaillé de la mémoire, de l’attention, de la vitesse, de la logique et du calcul`,
   brand: 'Test d’âge cérébral',
   common: { back: 'Retour', next: 'Continuer', skip: 'Passer', start: 'Commencer', close: 'Fermer', copied: 'Copié' },
   skills: { memory: 'Mémoire', focus: 'Attention', speed: 'Vitesse', math: 'Calcul mental' },
   land: {
-    kicker: 'Test de 4 minutes',
+    kicker: 'Test détaillé · 10 exercices',
     h1: `Quel âge a votre cerveau aujourd’hui${NB}?`,
-    sub: 'Quatre courts exercices évaluent votre mémoire, votre attention, votre vitesse et votre calcul mental. Votre âge cérébral s’affiche juste après.',
+    sub: 'Dix exercices évaluent votre mémoire, votre attention, votre vitesse de réaction, votre logique et votre calcul mental, et déterminent l’âge auquel correspond le fonctionnement de votre cerveau.',
     cta: 'Commencer le test',
-    facts: [['4 exercices', 'mémoire, attention, vitesse, calcul'], ['4 minutes', 'sur votre téléphone, sans inscription'], ['1 chiffre', 'votre âge cérébral aujourd’hui']],
+    facts: [['10 exercices', 'mémoire, attention, vitesse, logique, calcul'], ['10–12 minutes', 'sur votre téléphone, sans inscription'], ['Âge cérébral', 'et le profil de vos capacités']],
     note: 'Un auto-test par curiosité et pour s’entraîner. Ce n’est ni un test médical ni un diagnostic.',
   },
   quiz: {
@@ -788,7 +788,7 @@ const fr = {
     info: {
       h: 'Bon à savoir',
       p: 'Les exercices de mémoire, d’attention et de vitesse deviennent plus faciles avec une pratique régulière. De courtes séances quotidiennes sont en général plus efficaces que de longues séances occasionnelles.',
-      note: `Ensuite${NB}: quatre courts exercices. Vos réponses jusqu’ici ne changent pas votre score. Seuls les exercices comptent.`,
+      note: `Ensuite${NB}: dix exercices, environ 10${NB}minutes. Vos réponses jusqu’ici ne changent pas votre score. Seuls les exercices comptent.`,
     },
   },
   tasks: {

@@ -12,7 +12,7 @@ import { initConsent, sendLead, screenView } from '../analytics.js?v=e72c57b-mx4
 import * as subapi from '../subapi.js?v=e72c57b-mx4idzq1';
 import { UI, LANG_NAMES } from './texts.js?v=e72c57b-mx4idzq1';
 import { score, SKILLS, GAME_SKILL, dailyPlan, dayNumber, streak, retestDue, nextRetestIn, UNLOCK, weekOf, stageOf, isOpen, levelBoost } from './scoring.js?v=e72c57b-mx4idzq1';
-import { play, META, TEST_TASKS } from './games.js?v=e72c57b-mx4idzq1';
+import { play, META, TEST_TASKS, FULL_TEST_TASKS } from './games.js?v=e72c57b-mx4idzq1';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -205,10 +205,13 @@ function tasksInfo() {
   onBack = () => { set({ step: 'quiz' }); quiz(); };
 }
 // kind: 'test' — первое прохождение, 'retest' — еженедельный замер подписчика
+const taskList = (kind) => (kind === 'test' ? FULL_TEST_TASKS : TEST_TASKS);
+const isCore = (gid) => TEST_TASKS.some(([, g]) => g === gid);
 function taskIntro(kind = 'test') {
-  const i = Math.min(st.task || 0, TEST_TASKS.length - 1), [skill, gid] = TEST_TASKS[i], X = T.tasks.intro[gid];
+  const LIST = taskList(kind), i = Math.min(st.task || 0, LIST.length - 1), [skill, gid] = LIST[i];
+  const X = T.tasks.intro[gid] || { h: T.games[gid].name, p: T.games[gid].how };
   if (kind === 'test') set({ step: 'tasks' });
-  screen(`${dots(i, TEST_TASKS.length)}<div class="b-intro"><span class="small muted">${esc(T.tasks.step(i + 1, TEST_TASKS.length))}</span><div class="ic" aria-hidden="true">${SK_ICON[skill]}</div><h1>${esc(X.h)}</h1><p>${esc(X.p)}</p></div>
+  screen(`${dots(i, LIST.length)}<div class="b-intro"><span class="small muted">${esc(T.tasks.step(i + 1, LIST.length))}</span><div class="ic" aria-hidden="true">${SK_ICON[skill]}</div><h1>${esc(X.h)}</h1><p>${esc(X.p)}</p></div>
     <div class="grow"></div><button class="btn" data-act="go">${esc(T.tasks.go)}</button>${kind === 'retest' ? `<button class="link center" data-act="quit">${esc(T.daily.home)}</button>` : ''}`, {
     go: () => runTask(kind),
     quit: () => { set({ task: 0, rraw: null }); home(); },
@@ -216,7 +219,7 @@ function taskIntro(kind = 'test') {
   if (kind === 'test') onBack = () => { if (i === 0) tasksInfo(); else taskIntro(kind); };
 }
 async function runTask(kind) {
-  const i = st.task || 0, [skill, gid] = TEST_TASKS[i];
+  const LIST = taskList(kind), i = st.task || 0, [skill, gid] = LIST[i];
   screen('<div class="g-host" data-el="host" style="display:flex;flex-direction:column;flex:1"></div>');
   onBack = () => taskIntro(kind); // «назад» во время задания: задание начинается заново
   pushHist();
@@ -227,9 +230,10 @@ async function runTask(kind) {
   try { res = await g.done; } catch (e) { if (g.isStop(e)) return; throw e; }
   game = null;
   const key = kind === 'retest' ? 'rraw' : 'raw';
-  set({ [key]: { ...(st[key] || {}), [skill]: res.raw }, task: i + 1 });
-  track(kind === 'retest' ? 'retest_task_done' : 'task_done', { n: i + 1, skill, value: res.main });
-  if (i + 1 < TEST_TASKS.length) return taskIntro(kind);
+  if (isCore(gid)) set({ [key]: { ...(st[key] || {}), [skill]: res.raw }, task: i + 1 });
+  else set({ extra: { ...(st.extra || {}), [gid]: res.main }, task: i + 1 }); // дополнительное измерение: в возраст мозга не входит
+  track(kind === 'retest' ? 'retest_task_done' : 'task_done', { n: i + 1, skill, gid, value: res.main });
+  if (i + 1 < LIST.length) return taskIntro(kind);
   return kind === 'retest' ? finishRetest() : finishTest();
 }
 // Сырые числа заданий одной строкой — для пересчёта возрастных кривых по своим данным
@@ -566,6 +570,13 @@ function subLine() {
   const s = st.sub, p = planOf(s.plan);
   return s.status === 'active' ? T.sub.nextCharge(fmtDate(s.paidUntil), money(s.price ?? PRICE[p.id])) : T.sub.cancelledUntil(fmtDate(s.paidUntil));
 }
+// Дополнительные измерения подробного теста (в возраст мозга не входят): название задания и результат
+function extraList() {
+  const x = st.extra || {}, ids = FULL_TEST_TASKS.map(([, g]) => g).filter((g) => !isCore(g) && x[g] != null);
+  if (!ids.length) return '';
+  const fmt = (g, v) => (META[g].unit === 'ms' ? T.games.react.ms(Math.round(v)) : META[g].unit === 'tiles' ? T.games.grid.count(v) : `${v} ✓`);
+  return `<ul class="b-glist b-extra">${ids.map((g) => `<li><span class="gi" aria-hidden="true">${META[g].icon}</span><span class="gn"><b>${esc(T.games[g].name)}</b><small>${esc(T.skills[META[g].skill])}</small></span><b>${esc(fmt(g, x[g]))}</b></li>`).join('')}</ul>`;
+}
 function home() {
   if (!subActive()) return st.result ? offer() : landing();
   const r = st.result, H = T.home;
@@ -593,7 +604,7 @@ function home() {
       <div class="b-agerow"><span class="n">${last.age}</span>${r.realAge ? `<span class="d">${esc(T.result.real(r.realAge))}</span>` : ''}</div>
       ${chart(st.ages, r.realAge)}
       ${due ? `<p><b>${esc(H.retestNow)}</b></p><button class="btn line" data-act="retest">${esc(H.retestBtn)}</button>` : `<p class="small muted">${esc(H.retestIn(nextRetestIn(Math.max(last.t, st.sub.startedAt))))}</p>`}</div>
-    <div class="b-card"><h2>${esc(H.skillsH)}</h2>${bars(last)}</div>
+    <div class="b-card"><h2>${esc(H.skillsH)}</h2>${bars(last)}${extraList()}</div>
     ${tips.length ? `<details class="fold"><summary>${esc(H.habitsH)}</summary><ul class="b-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <details class="fold"><summary>${esc(H.gamesH)}</summary><ul class="b-glist">${Object.keys(META).map((id) => gi(id, isOpen(id, day) ? `<button class="b-mini" data-act="free" data-k="${id}">${esc(H.play)}</button>` : `<span class="small muted b-lock">🔒 ${esc(H.opensWeek(UNLOCK[id]))}</span>`)).join('')}</ul></details>
     <p class="small muted center">${esc(subLine())}</p>

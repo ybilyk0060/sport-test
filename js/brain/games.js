@@ -474,3 +474,7 @@ export function play(id, root, opts) {
 }
 // Задания теста по навыкам (порядок прохождения)
 export const TEST_TASKS = [['memory', 'grid'], ['focus', 'flanker'], ['speed', 'react'], ['math', 'math']];
+// Первый тест — подробный (решение Юрия 03.12.2026): 10 заданий, ~10–12 минут. Возраст мозга считается по четырём основным
+// (TEST_TASKS, под них откалиброваны возрастные кривые); остальные шесть — дополнительные измерения, показываются в разборе.
+// Еженедельный повторный тест — только четыре основных.
+export const FULL_TEST_TASKS = [['memory', 'grid'], ['memory', 'nback'], ['focus', 'flanker'], ['focus', 'odd'], ['speed', 'react'], ['speed', 'bigger'], ['math', 'math'], ['math', 'series'], ['focus', 'stroop'], ['math', 'truth']];

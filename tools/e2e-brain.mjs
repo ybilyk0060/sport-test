@@ -98,15 +98,20 @@ async function botAny(page) {
   }
 }
 const BOT = { grid: botGrid, flanker: botFlanker, react: botReact, math: botMath };
+const FULL = ['grid', 'nback', 'flanker', 'odd', 'react', 'bigger', 'math', 'series', 'stroop', 'truth'];
 async function runTestTasks(page, prefix, allIntros = false) {
-  for (const [i, id] of ['grid', 'flanker', 'react', 'math'].entries()) {
-    await page.waitForSelector('.b-intro h1');
+  const list = /retest/.test(prefix) ? ['grid', 'flanker', 'react', 'math'] : FULL; // первый тест — 10 заданий, повторный — 4
+  // Номер задания берём из состояния приложения: в быстром режиме бот может закончить игру раньше, чем перестанет нажимать
+  for (let n = 0; n < list.length + 3; n++) {
+    await page.waitForSelector('.b-intro h1, .calc, .b-age', { timeout: 60000 });
+    if (!(await page.locator('.b-intro h1').count())) break;
+    const i = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).task || 0, KEY), id = list[i];
     if (i === 0 || allIntros) await shot(page, `${prefix}-task-intro${allIntros ? '-' + id : ''}`);
     await act(page, 'go').click();
     await page.waitForSelector('.g');
     await page.waitForTimeout(id === 'grid' ? 400 : 1500);
     await shot(page, `${prefix}-task-${id}`);
-    await BOT[id](page);
+    await (BOT[id] || botAny)(page);
   }
 }
 
@@ -134,6 +139,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await shot(page, 'tasks-info');
   await act(page, 'go').click();
   await runTestTasks(page, 'test');
+  check((await page.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k)).extra || {}).length, KEY)) === 6, 'подробный тест: 6 дополнительных измерений сохранены');
   await page.waitForSelector('.calc');
   await shot(page, 'calc');
   await page.waitForSelector('.b-age', { timeout: 15000 });
@@ -143,11 +149,11 @@ async function runTestTasks(page, prefix, allIntros = false) {
   check((await page.locator('.b-plan').count()) === 0, 'на закрытом результате один план, без выбора');
   const t0 = await page.locator('[data-el=timer]').textContent(), d0 = await dealUntil(page);
   check(/^1[45]:\d\d$/.test(t0) && d0 > Date.now(), `таймер 15 минут над результатом: ${t0}`);
-  check(/£15\.99/.test(await page.locator('.b-lockprice s').textContent()) && /−75%/.test(await page.locator('.b-lockprice .b-pct').textContent()), 'зачёркнутая обычная цена и скидка −75%');
+  check(/£31\.99/.test(await page.locator('.b-lockprice s').textContent()) && /−63%/.test(await page.locator('.b-lockprice .b-pct').textContent()), 'зачёркнутая обычная цена и скидка −63%');
   check((await page.locator('.b-preview').count()) === 1, 'на экране цены плашка предпросмотра');
   const ctaL = await page.locator('[data-el=paybtn]').textContent(), fineL = await page.locator('[data-el=fine]').textContent();
-  check(/^Get my result: £3\.99$/.test(ctaL), `Лондон → фунты, кнопка с ценой первых 4 недель: ${ctaL}`);
-  check(/£3\.99 for the first 4 weeks, then £15\.99 every 4 weeks until you cancel/.test(fineL), `у кнопки условие продления: ${fineL.slice(0, 100)}`);
+  check(/^Get my result: £11\.99$/.test(ctaL), `Лондон → фунты, кнопка с ценой первых 4 недель: ${ctaL}`);
+  check(/£11\.99 for the first 4 weeks, then £31\.99 every 4 weeks until you cancel/.test(fineL), `у кнопки условие продления: ${fineL.slice(0, 100)}`);
   // перезагрузка возвращает на тот же экран
   await page.reload(); await page.waitForSelector('#paywall');
   check(/\?\?/.test(await page.locator('.b-age .num').textContent()) && (await dealUntil(page)) === d0, 'после перезагрузки снова закрытый результат, таймер не перезапущен');
@@ -156,8 +162,8 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 3000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
   await page.reload(); await page.waitForSelector('[data-el=timer]');
   await page.waitForSelector('[data-el=timer]', { state: 'detached', timeout: 10000 });
-  check(/^Get my result: £15\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && (await page.locator('.b-lockprice s, .sticky-pay').count()) === 0, 'после таймера обычная цена £15.99, без скидки');
-  check(/^£15\.99 every 4 weeks until you cancel/.test(await page.locator('[data-el=fine]').textContent()), 'после таймера условие: £15.99 каждые 4 недели');
+  check(/^Get my result: £31\.99$/.test(await page.locator('[data-el=paybtn]').textContent()) && (await page.locator('.b-lockprice s, .sticky-pay').count()) === 0, 'после таймера обычная цена £15.99, без скидки');
+  check(/^£31\.99 every 4 weeks until you cancel/.test(await page.locator('[data-el=fine]').textContent()), 'после таймера условие: £15.99 каждые 4 недели');
   await shot(page, 'offer-expired', true);
   // обратно в срок скидки для остальной проверки
   await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.dealUntil = Date.now() + 10 * 60000; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
@@ -223,7 +229,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   const { ctx, page } = await newPage('America/New_York', 'en-US');
   await page.goto(base + '?demo=offer');
   await page.waitForSelector('#paywall');
-  check(/\$19\.99/.test(await page.locator('[data-el=paybtn]').textContent()) && /\$19\.99 every 4 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'Нью-Йорк → доллары; без срока скидки $19.99 каждые 4 недели');
+  check(/\$38\.99/.test(await page.locator('[data-el=paybtn]').textContent()) && /\$38\.99 every 4 weeks/.test(await page.locator('[data-el=fine]').textContent()), 'Нью-Йорк → доллары; без срока скидки $19.99 каждые 4 недели');
   await page.goto(base + '?demo=paid&day=9&fast=1');
   await page.waitForSelector('.b-streak');
   check((await page.locator('[data-act=retest]').count()) === 1, 'на 9-й день доступен повторный тест');
@@ -340,9 +346,9 @@ async function langRun(L) {
   }
   await ctx.close();
 }
-await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /4,99\s\$/, cta: /^Узнать результат: 4,99\s\$$/, fine: /4,99\s\$ за первые 4 недели, затем 19,99\s\$ каждые 4 недели, пока не отмените/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
-await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /4,99\s€/, cta: /^Zahlungspflichtig abonnieren$/, fine: /4,99\s€ für die ersten 4 Wochen, danach 18,99\s€ alle 4 Wochen, bis Sie kündigen/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*6,49\s€/ });
-await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /4,99\s€/, cta: /^S’abonner avec obligation de paiement$/, fine: /4,99\s€ pour les 4\s?premières semaines, puis 18,99\s€ toutes les 4\s?semaines jusqu’à la résiliation/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*6,49\s€/ });
+await langRun({ lang: 'ru', byParam: true, doc: 'en', tz: 'Europe/Kiev', locale: 'uk-UA', h1: /Сколько лет вашему мозгу/, title: /Возраст мозга/, price: /14,99\s\$/, cta: /^Узнать результат: 14,99\s\$$/, fine: /14,99\s\$ за первые 4 недели, затем 38,99\s\$ каждые 4 недели, пока не отмените/, streak1: /1 день подряд/, cancelled: /Отменена/, manage: /Моя подписка/ });
+await langRun({ lang: 'de', doc: 'de', tz: 'Europe/Berlin', locale: 'de-DE', h1: /Wie alt ist Ihr Gehirn/, title: /Gehirnalter-Test/, price: /13,99\s€/, cta: /^Zahlungspflichtig abonnieren$/, fine: /13,99\s€ für die ersten 4 Wochen, danach 36,99\s€ alle 4 Wochen, bis Sie kündigen/, streak1: /1 Tag in Folge/, cancelled: /Gekündigt/, manage: /Mein Abo/, legalRow: /EUR.*6,49\s€/ });
+await langRun({ lang: 'fr', doc: 'fr', tz: 'Europe/Paris', locale: 'fr-FR', h1: /Quel âge a votre cerveau/, title: /Test d’âge cérébral/, price: /13,99\s€/, cta: /^S’abonner avec obligation de paiement$/, fine: /13,99\s€ pour les 4\s?premières semaines, puis 36,99\s€ toutes les 4\s?semaines jusqu’à la résiliation/, streak1: /1 jour de suite/, cancelled: /Résilié/, manage: /Mon abonnement/, legalRow: /EUR.*6,49\s€/ });
 
 await browser.close();
 server.close();
