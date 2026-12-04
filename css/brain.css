@@ -282,8 +282,18 @@ body.t-brain { font-size: 17px; }
 .g-four { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .g-note { margin: 12px 0 0; text-align: center; font-size: 14.5px; color: var(--muted); }
 /* Строка о том, где используют такие задания */
-.b-pro { margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 14.5px; line-height: 1.4; }
+.b-pro { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #1b2257 0%, #3657e0 100%); box-shadow: 0 8px 22px rgba(54,87,224,.28); }
+.b-pro-ic { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-size: 24px; background: rgba(255,255,255,.14); }
+.b-pro b { display: block; font-size: 15.5px; line-height: 1.28; font-weight: 800; }
+.b-pro span:not(.b-pro-ic) { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.3; color: #c9d4ff; }
+.t-brain .hero .b-hero-art { width: 60px; margin-bottom: -4px; }
+.t-brain .hero .promise { font-size: 15.5px; line-height: 1.36; color: var(--muted); }
 .b-paywith > span { flex-basis: 100%; text-align: center; }
 .b-paywith { flex-wrap: wrap; gap: 6px; }
 .b-paywith i { min-width: 0; flex: 1 1 0; max-width: 64px; height: 38px; padding: 4px 6px; }
 .b-paywith svg { width: 100%; max-width: 40px; height: 26px; }
+/* Первый экран: счётчик компактнее, чтобы кнопка была видна без прокрутки */
+.t-brain .hero + .b-counter { margin: 4px 0 10px; padding: 10px 14px; }
+.t-brain .hero + .b-counter .live { position: absolute; top: 10px; right: 12px; }
+.t-brain .hero + .b-counter .nums { margin-top: 0; }
+.t-brain .hero + .b-counter b { font-size: 32px; }

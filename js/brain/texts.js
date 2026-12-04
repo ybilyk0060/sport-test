@@ -20,7 +20,7 @@ const en = {
   common: { back: 'Back', next: 'Continue', skip: 'Skip', start: 'Start', close: 'Close', copied: 'Copied' },
   skills: { memory: 'Memory', focus: 'Focus', speed: 'Speed', math: 'Mental math' },
   land: {
-    pro: 'Tasks of this kind (working memory, attention, reaction time, mental arithmetic) are used in cognitive assessments of astronauts and in selection of pilots and security service staff. This is our own test, not an official test of any agency.',
+    pro: { h: 'Tasks of this kind are used to assess astronauts and select pilots', sub: 'Working memory · attention · reaction time · mental math', note: 'Our own test, not an official test of any agency.' },
     cnt: { live: 'Live', today: 'took the test today', total: 'tests completed in total' },
     kicker: 'Detailed test · 15 tasks',
     h1: 'How old is your brain today?',
@@ -292,7 +292,7 @@ const ru = {
   common: { back: 'Назад', next: 'Продолжить', skip: 'Пропустить', start: 'Начать', close: 'Закрыть', copied: 'Скопировано' },
   skills: { memory: 'Память', focus: 'Внимание', speed: 'Скорость', math: 'Счёт в уме' },
   land: {
-    pro: 'Задания такого типа (рабочая память, внимание, скорость реакции, счёт в уме) используют при оценке космонавтов и при отборе пилотов и сотрудников служб безопасности. Это наш собственный тест, а не официальный тест какой-либо службы.',
+    pro: { h: 'Задания такого типа используют при оценке космонавтов и отборе пилотов', sub: 'Рабочая память · внимание · реакция · счёт в уме', note: 'Это наш собственный тест, а не официальный тест какой-либо службы.' },
     cnt: { live: 'Сейчас', today: 'прошли тест сегодня', total: 'тестов пройдено всего' },
     kicker: 'Подробный тест · 15 заданий',
     h1: 'Сколько лет вашему мозгу сегодня?',
@@ -571,7 +571,7 @@ const de = {
   common: { back: 'Zurück', next: 'Weiter', skip: 'Überspringen', start: 'Start', close: 'Schließen', copied: 'Kopiert' },
   skills: { memory: 'Gedächtnis', focus: 'Fokus', speed: 'Tempo', math: 'Kopfrechnen' },
   land: {
-    pro: 'Aufgaben dieser Art (Arbeitsgedächtnis, Aufmerksamkeit, Reaktionszeit, Kopfrechnen) werden bei kognitiven Untersuchungen von Astronauten und bei der Auswahl von Piloten und Mitarbeitern von Sicherheitsdiensten eingesetzt. Dies ist unser eigener Test, kein offizieller Test einer Behörde.',
+    pro: { h: 'Aufgaben dieser Art werden bei Astronauten und in der Pilotenauswahl eingesetzt', sub: 'Arbeitsgedächtnis · Aufmerksamkeit · Reaktion · Kopfrechnen', note: 'Unser eigener Test, kein offizieller Test einer Behörde.' },
     cnt: { live: 'Live', today: 'haben heute den Test gemacht', total: 'Tests insgesamt abgeschlossen' },
     kicker: 'Ausführlicher Test · 15 Aufgaben',
     h1: 'Wie alt ist Ihr Gehirn heute?',
@@ -850,7 +850,7 @@ const fr = {
   common: { back: 'Retour', next: 'Continuer', skip: 'Passer', start: 'Commencer', close: 'Fermer', copied: 'Copié' },
   skills: { memory: 'Mémoire', focus: 'Attention', speed: 'Vitesse', math: 'Calcul mental' },
   land: {
-    pro: 'Des exercices de ce type (mémoire de travail, attention, temps de réaction, calcul mental) sont utilisés dans les évaluations cognitives des astronautes et dans la sélection des pilotes et du personnel des services de sécurité. Ceci est notre propre test, pas un test officiel d’un organisme.',
+    pro: { h: 'Des exercices de ce type servent à évaluer les astronautes et à sélectionner les pilotes', sub: 'Mémoire de travail · attention · réaction · calcul mental', note: 'Notre propre test, pas un test officiel d’un organisme.' },
     cnt: { live: 'En direct', today: 'ont fait le test aujourd’hui', total: 'tests terminés au total' },
     kicker: 'Test détaillé · 15 exercices',
     h1: `Quel âge a votre cerveau aujourd’hui${NB}?`,

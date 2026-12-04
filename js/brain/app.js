@@ -170,12 +170,13 @@ function counterShow() {
 
 function landing() {
   set({ step: 'landing' }); setTimeout(counterShow, 0);
-  screen(`${langSwitch()}<div class="hero">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1><p class="promise">${esc(T.land.sub)}</p></div>
+  screen(`${langSwitch()}<div class="hero">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1>
+    <div class="b-pro"><span class="b-pro-ic" aria-hidden="true">🚀</span><div><b>${esc(T.land.pro.h)}</b><span>${esc(T.land.pro.sub)}</span></div></div>
+    <p class="promise">${esc(T.land.sub)}</p></div>
     <div class="b-counter" data-el="count" hidden></div>
     <button class="btn" data-act="start">${esc(T.land.cta)}</button>
-    <p class="b-pro">${esc(T.land.pro)}</p>
     <ul class="b-facts">${T.land.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul>
-    <p class="small muted center">${esc(T.land.note)}</p>
+    <p class="small muted center">${esc(T.land.pro.note)} ${esc(T.land.note)}</p>
     <div class="grow"></div>
     ${LIVE ? '' : `<details class="fold b-demo"><summary>${esc(T.demo.h)}</summary><p class="small muted">${esc(T.demo.lead)}</p>
       <button class="btn line" data-act="demo" data-k="result">${esc(T.demo.result)}</button><button class="btn line" data-act="demo" data-k="offer">${esc(T.demo.offer)}</button>
