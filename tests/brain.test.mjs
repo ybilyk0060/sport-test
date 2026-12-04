@@ -57,7 +57,7 @@ ok('кривые: с возрастом память и счёт ниже, ре�
   assert.equal(Math.round(SKILLS.reduce((s, k) => s + NORMS[k].weight, 0) * 100), 100);
 });
 ok('игры: у каждого навыка две, задание теста — первая', () => {
-  assert.equal(Object.keys(META).length, 15);
+  assert.equal(Object.keys(META).length, 17); // 15 игр тренировки + два задания «память на время» только для теста
   for (const k of SKILLS) { assert.ok(GAMES[k].length >= 3); for (const id of GAMES[k]) { assert.equal(META[id].skill, k); assert.equal(GAME_SKILL[id], k); } }
   for (const [skill, id] of TEST_TASKS) assert.equal(GAMES[skill][0], id);
 });

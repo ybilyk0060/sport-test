@@ -100,7 +100,7 @@ async function botAny(page) {
   }
 }
 const BOT = { grid: botGrid, flanker: botFlanker, react: botReact, math: botMath };
-const FULL = ['grid', 'nback', 'flanker', 'odd', 'react', 'bigger', 'math', 'series', 'simon', 'stroop', 'dots', 'truth', 'missing'];
+const FULL = ['clockA', 'grid', 'nback', 'flanker', 'odd', 'react', 'bigger', 'math', 'series', 'simon', 'stroop', 'dots', 'truth', 'missing', 'clockB'];
 async function runTestTasks(page, prefix, allIntros = false) {
   const list = /retest/.test(prefix) ? ['grid', 'flanker', 'react', 'math'] : FULL; // первый тест — 10 заданий, повторный — 4
   // Номер задания берём из состояния приложения: в быстром режиме бот может закончить игру раньше, чем перестанет нажимать
@@ -145,7 +145,8 @@ async function runTestTasks(page, prefix, allIntros = false) {
   await shot(page, 'tasks-info');
   await act(page, 'go').click();
   await runTestTasks(page, 'test');
-  check((await page.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k)).extra || {}).length, KEY)) === 9, 'подробный тест: 9 дополнительных измерений сохранены');
+  check((await page.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k)).extra || {}).length, KEY)) === 10, 'подробный тест: 10 дополнительных измерений сохранены (включая память на время)');
+  check((await page.evaluate((k) => (JSON.parse(localStorage.getItem(k)).clockMem || []).length, KEY)) === 3, 'три времени с циферблатов сохранены до конца теста');
   await page.waitForSelector('.calc');
   await shot(page, 'calc');
   await page.waitForSelector('.b-age', { timeout: 15000 });

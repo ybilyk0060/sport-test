@@ -28,6 +28,9 @@ export const META = {
   match: { skill: 'speed', icon: '👀', better: 'high', unit: 'right' },
   truth: { skill: 'math', icon: '✅', better: 'high', unit: 'right' },
   missing: { skill: 'math', icon: '❓', better: 'high', unit: 'right' },
+  // Память на время (04.12.2026, Юрий): в начале теста три циферблата, в конце — вопрос, что на них было. Только в тесте
+  clockA: { skill: 'memory', icon: '🕒', better: 'high', unit: 'right' },
+  clockB: { skill: 'memory', icon: '🕒', better: 'high', unit: 'right' },
 };
 
 class Stopped extends Error {}
@@ -467,7 +470,59 @@ async function missing(c, root, { T, fast }) {
   return { raw: { right, wrong }, main: net, points: net * 8, level: net };
 }
 
-const RUN = { grid, nback, flanker, odd, react, bigger, math, series, simon, pairs, stroop, dots, match, truth, missing };
+// ---------- 16–17. Память на время: циферблаты в начале теста и вопрос о них в конце ----------
+const fmtTime = (t) => `${t.h}:${String(t.m).padStart(2, '0')}`;
+const sameTime = (a, b) => a.h === b.h && a.m === b.m;
+const randTime = () => ({ h: 1 + rnd(12), m: pick([0, 15, 30, 45]) });
+function clockFace(t) { // обычный циферблат: 12 делений, цифры 12/3/6/9, две стрелки
+  const ha = ((t.h % 12) + t.m / 60) * 30, ma = t.m * 6;
+  const ticks = Array.from({ length: 12 }, (_, i) => `<line x1="50" y1="${i % 3 ? 9 : 7}" x2="50" y2="${i % 3 ? 13 : 15}" transform="rotate(${i * 30} 50 50)" stroke="#1b2333" stroke-width="${i % 3 ? 1.5 : 2.5}" stroke-linecap="round"/>`).join('');
+  const nums = [[12, 50, 25], [3, 79, 54], [6, 50, 83], [9, 21, 54]].map(([n, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="700" fill="#1b2333">${n}</text>`).join('');
+  return `<svg class="g-clock" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#3657e0" stroke-width="4"/>${ticks}${nums}
+    <line x1="50" y1="50" x2="50" y2="29" transform="rotate(${ha} 50 50)" stroke="#1b2333" stroke-width="5" stroke-linecap="round"/>
+    <line x1="50" y1="50" x2="50" y2="16" transform="rotate(${ma} 50 50)" stroke="#3657e0" stroke-width="3.2" stroke-linecap="round"/><circle cx="50" cy="50" r="3.6" fill="#1b2333"/></svg>`;
+}
+function timeOptions(right, avoid) { // верное время и три других, которых нет среди показанных
+  const out = [right];
+  while (out.length < 4) { const t = randTime(); if (!out.some((x) => sameTime(x, t)) && !avoid.some((x) => sameTime(x, t))) out.push(t); }
+  return shuffle(out);
+}
+async function clockA(c, root, { T }) {
+  const G = T.games.clockA, ui = frame(root, G.name);
+  const times = []; while (times.length < 3) { const t = randTime(); if (!times.some((x) => sameTime(x, t))) times.push(t); }
+  let read = 0;
+  for (let i = 0; i < times.length; i++) {
+    ui.count(`${i + 1}/3`); ui.bar((i + 1) / 3);
+    const opts = timeOptions(times[i], times);
+    ui.body.innerHTML = `<p class="g-say">${esc(G.say)}</p><div class="g-clockbox" data-el="ex">${clockFace(times[i])}</div><div class="g-four" data-el="ops">${opts.map((t) => `<button class="gbtn word" data-k="${fmtTime(t)}">${fmtTime(t)}</button>`).join('')}</div><p class="g-note">${esc(G.keep)}</p>`;
+    const ex = ui.body.querySelector('[data-el=ex]');
+    const tap = await c.tap(ui.body.querySelector('[data-el=ops]'), 60000);
+    if (tap && tap.k === fmtTime(times[i])) { read++; flash(ex, 'ok'); } else flash(ex, 'bad');
+    ui.body.querySelector('[data-el=ops]').innerHTML = `<div class="g-big seq">${fmtTime(times[i])}</div>`; // верное время остаётся на экране: запоминают именно его
+    await c.sleep(1600);
+  }
+  return { raw: { read }, main: null, keep: times.map(fmtTime), points: 0, level: read };
+}
+async function clockB(c, root, { T, mem }) {
+  const G = T.games.clockB, ui = frame(root, G.name);
+  const times = (Array.isArray(mem) ? mem : []).map((s) => { const [h, m] = String(s).split(':').map(Number); return { h, m }; }).filter((t) => t.h >= 1 && t.h <= 12 && [0, 15, 30, 45].includes(t.m)).slice(0, 3);
+  if (times.length < 3) return { raw: {}, main: null, points: 0, level: 0 }; // циферблаты не сохранились (старое начало теста): вопрос пропускаем
+  let right = 0;
+  for (let i = 0; i < times.length; i++) {
+    ui.count(`${i + 1}/3`); ui.bar((i + 1) / 3);
+    const opts = timeOptions(times[i], times);
+    ui.body.innerHTML = `<p class="g-say">${esc(G.q(i + 1))}</p><div class="g-four" data-el="ops">${opts.map((t) => `<button class="gbtn word" data-k="${fmtTime(t)}">${fmtTime(t)}</button>`).join('')}</div>`;
+    const ops = ui.body.querySelector('[data-el=ops]');
+    const tap = await c.tap(ops, 60000);
+    const ok = !!tap && tap.k === fmtTime(times[i]);
+    if (ok) right++;
+    if (tap) flash(tap.el, ok ? 'ok' : 'bad');
+    await c.sleep(500);
+  }
+  return { raw: { right }, main: right, points: right * 20, level: right };
+}
+
+const RUN = { grid, nback, flanker, odd, react, bigger, math, series, simon, pairs, stroop, dots, match, truth, missing, clockA, clockB };
 
 export function play(id, root, opts) {
   const c = control();
@@ -479,4 +534,4 @@ export const TEST_TASKS = [['memory', 'grid'], ['focus', 'flanker'], ['speed', '
 // Первый тест — подробный (решение Юрия 03.12.2026): 10 заданий, ~10–12 минут. Возраст мозга считается по четырём основным
 // (TEST_TASKS, под них откалиброваны возрастные кривые); остальные шесть — дополнительные измерения, показываются в разборе.
 // Еженедельный повторный тест — только четыре основных.
-export const FULL_TEST_TASKS = [['memory', 'grid'], ['memory', 'nback'], ['focus', 'flanker'], ['focus', 'odd'], ['speed', 'react'], ['speed', 'bigger'], ['math', 'math'], ['math', 'series'], ['memory', 'simon'], ['focus', 'stroop'], ['focus', 'dots'], ['math', 'truth'], ['math', 'missing']]; // 04.12.2026: 13 заданий, ~13–15 минут (Юрий)
+export const FULL_TEST_TASKS = [['memory', 'clockA'], ['memory', 'grid'], ['memory', 'nback'], ['focus', 'flanker'], ['focus', 'odd'], ['speed', 'react'], ['speed', 'bigger'], ['math', 'math'], ['math', 'series'], ['memory', 'simon'], ['focus', 'stroop'], ['focus', 'dots'], ['math', 'truth'], ['math', 'missing'], ['memory', 'clockB']]; // 04.12.2026: 13 заданий, ~13–15 минут (Юрий)

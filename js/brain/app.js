@@ -13,6 +13,7 @@ import * as subapi from '../subapi.js?v=e72c57b-mx4idzq1';
 import { UI, LANG_NAMES } from './texts.js?v=e72c57b-mx4idzq1';
 import { score, SKILLS, GAME_SKILL, dailyPlan, dayNumber, streak, retestDue, nextRetestIn, UNLOCK, weekOf, stageOf, isOpen, levelBoost } from './scoring.js?v=e72c57b-mx4idzq1';
 import { play, META, TEST_TASKS, FULL_TEST_TASKS } from './games.js?v=e72c57b-mx4idzq1';
+import { PAY_ICONS } from './payicons.js?v=e72c57b-mx4idzq1';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -172,6 +173,7 @@ function landing() {
   screen(`${langSwitch()}<div class="hero">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1><p class="promise">${esc(T.land.sub)}</p></div>
     <div class="b-counter" data-el="count" hidden></div>
     <button class="btn" data-act="start">${esc(T.land.cta)}</button>
+    <p class="b-pro">${esc(T.land.pro)}</p>
     <ul class="b-facts">${T.land.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul>
     <p class="small muted center">${esc(T.land.note)}</p>
     <div class="grow"></div>
@@ -232,6 +234,8 @@ function tasksInfo() {
   onBack = () => { set({ step: 'quiz' }); quiz(); };
 }
 // kind: 'test' — первое прохождение, 'retest' — еженедельный замер подписчика
+// Значки способов оплаты (настоящие знаки из набора simple-icons), с названием для чтения с экрана
+const payIcons = () => PAY_ICONS.map((x) => `<i title="${esc(x.name)}"><svg viewBox="0 0 24 24" role="img" aria-label="${esc(x.name)}" fill="${x.hex}"><path d="${x.path}"/></svg></i>`).join('');
 const taskList = (kind) => (kind === 'test' ? FULL_TEST_TASKS : TEST_TASKS);
 const isCore = (gid) => TEST_TASKS.some(([, g]) => g === gid);
 function taskIntro(kind = 'test') {
@@ -251,14 +255,14 @@ async function runTask(kind) {
   onBack = () => taskIntro(kind); // «назад» во время задания: задание начинается заново
   pushHist();
   track(kind === 'retest' ? 'retest_task_start' : 'task_start', { n: i + 1, skill });
-  const g = play(gid, app.querySelector('[data-el=host]'), { T, mode: 'test', fast: FAST });
+  const g = play(gid, app.querySelector('[data-el=host]'), { T, mode: 'test', fast: FAST, mem: st.clockMem || null });
   game = g;
   let res;
   try { res = await g.done; } catch (e) { if (g.isStop(e)) return; throw e; }
   game = null;
   const key = kind === 'retest' ? 'rraw' : 'raw';
   if (isCore(gid)) set({ [key]: { ...(st[key] || {}), [skill]: res.raw }, task: i + 1 });
-  else set({ extra: { ...(st.extra || {}), [gid]: res.main }, task: i + 1 }); // дополнительное измерение: в возраст мозга не входит
+  else set({ ...(res.main != null ? { extra: { ...(st.extra || {}), [gid]: res.main } } : {}), ...(res.keep ? { clockMem: res.keep } : {}), task: i + 1 }); // дополнительное измерение: в возраст мозга не входит
   track(kind === 'retest' ? 'retest_task_done' : 'task_done', { n: i + 1, skill, gid, value: res.main });
   if (i + 1 < LIST.length) return taskIntro(kind);
   return kind === 'retest' ? finishRetest() : finishTest();
@@ -488,7 +492,7 @@ function paywall(note = '') {
     <div class="price-card no-disc">
       <!-- email спрашивает только Paddle в окне оплаты (Юрий 03.12.2026): на сайте поля нет -->
       <button class="btn" data-act="pay" data-el="paybtn">${esc(L.cta(money(first(plan0.id))))}</button>
-      <p class="b-paywith"><span>${esc(L.payWith)}</span><i>PayPal</i><i>Apple Pay</i><i>Google Pay</i><i>Visa</i><i>Mastercard</i></p>
+      <p class="b-paywith"><span>${esc(L.payWith)}</span>${payIcons()}</p>
       <p class="fine consent-line" data-el="fine">${esc(fineFor(plan0))}</p>
       <p class="small center" data-el="guar">${esc(guarFor(plan0))}</p>
       <p class="trust small center">🔒 ${esc(P.trust)}</p></div>
@@ -575,7 +579,7 @@ function oncePaywall(note = '') {
     <div class="price-card b-onceprice" id="plans" data-el="plans"><div class="b-oprice"><b>${esc(money(price))}</b><span>${esc(O.price)}</span></div>
       <button class="btn" data-act="pay" data-el="paybtn">${esc(O.cta(money(price)))}</button>
       <p class="fine consent-line" data-el="fine">${esc(O.fine(money(price)) + (needWithdrawal() ? ' ' + P.instant(false) : ''))}</p>
-      <p class="b-paywith"><span>${esc(L.payWith)}</span><i>PayPal</i><i>Apple Pay</i><i>Google Pay</i><i>Visa</i><i>Mastercard</i></p>
+      <p class="b-paywith"><span>${esc(L.payWith)}</span>${payIcons()}</p>
       <p class="small center muted b-seller">${esc(O.seller)}</p></div>
     <div class="b-counter" data-el="count" hidden></div>
     <details class="fold"><summary>${esc(O.howH)}</summary><p>${esc(O.howP)}</p></details>
