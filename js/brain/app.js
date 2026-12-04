@@ -134,7 +134,7 @@ function toast(text) {
 const cleanUrl = () => { try { history.replaceState(null, '', location.pathname); } catch { /* нет */ } };
 const pushHist = () => { try { history.pushState(null, ''); } catch { /* нет */ } };
 // Разовая покупка результата (plan 'once', 03.12.2026) открывает только результат; тренировки — подписка
-const ONCE = B.once && B.once.prices && B.once.ids ? B.once : null;
+const ONCE = B.once && B.once.enabled !== false && B.once.prices && B.once.ids ? B.once : null;
 const isOnce = () => !!(st.sub && st.sub.plan === 'once' && Date.now() < st.sub.paidUntil);
 const subActive = () => !!(st.sub && st.sub.plan !== 'once' && Date.now() < st.sub.paidUntil);
 const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
