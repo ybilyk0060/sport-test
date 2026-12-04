@@ -21,11 +21,11 @@ const en = {
   skills: { memory: 'Memory', focus: 'Focus', speed: 'Speed', math: 'Mental math' },
   land: {
     cnt: { live: 'Live', today: 'took the test today', total: 'tests completed in total' },
-    kicker: 'Detailed test · 10 tasks',
+    kicker: 'Detailed test · 13 tasks',
     h1: 'How old is your brain today?',
-    sub: 'Ten tasks check your memory, attention, reaction speed, logic and mental math, and work out the age your brain performs like.',
+    sub: 'Thirteen tasks check your memory, attention, reaction speed, logic and mental math, and work out the age your brain performs like.',
     cta: 'Start the test',
-    facts: [['10 tasks', 'memory, attention, speed, logic, math'], ['10–12 minutes', 'on your phone, no sign-up'], ['Brain age', 'and a profile of your skills']],
+    facts: [['13 tasks', 'memory, attention, speed, logic, math'], ['13–15 minutes', 'on your phone, no sign-up'], ['Brain age', 'and a profile of your skills']],
     note: 'A self-check for curiosity and training. Not a medical or diagnostic test.',
   },
   quiz: {
@@ -46,7 +46,7 @@ const en = {
     info: {
       h: 'Good to know',
       p: 'Memory, focus and speed tasks get easier with regular practice. Short daily sessions tend to work better than rare long ones.',
-      note: 'Next: ten tasks, about 10 minutes. Your answers so far do not change your score. Only the tasks do.',
+      note: 'Next: thirteen tasks, about 13 minutes. Your answers so far do not change your score. Only the tasks do.',
     },
   },
   tasks: {
@@ -171,7 +171,7 @@ const en = {
     lead: 'Your test is scored. Unlock your brain age and the full breakdown of your four skills.',
     freeLbl: 'Preview: your strongest skill',
     skillFree: (skill, age) => `${skill}: performs like about age ${age}`,
-    points: ['Your brain age', 'Each skill compared with typical results for your age', 'Your results on all 10 tasks', 'Saved, so you can open it on any device'],
+    points: ['Your brain age', 'Each skill compared with typical results for your age', 'Your results on all 13 tasks', 'Saved, so you can open it on any device'],
     price: 'one-off payment · no subscription',
     cta: (p) => `Unlock my result — ${p}`,
     fine: (p) => `One-off payment of ${p}. No subscription, nothing renews.`,
@@ -290,11 +290,11 @@ const ru = {
   skills: { memory: 'Память', focus: 'Внимание', speed: 'Скорость', math: 'Счёт в уме' },
   land: {
     cnt: { live: 'Сейчас', today: 'прошли тест сегодня', total: 'тестов пройдено всего' },
-    kicker: 'Подробный тест · 10 заданий',
+    kicker: 'Подробный тест · 13 заданий',
     h1: 'Сколько лет вашему мозгу сегодня?',
-    sub: 'Десять заданий проверят память, внимание, скорость реакции, логику и счёт в уме и определят, какому возрасту соответствует работа вашего мозга.',
+    sub: 'Тринадцать заданий проверят память, внимание, скорость реакции, логику и счёт в уме и определят, какому возрасту соответствует работа вашего мозга.',
     cta: 'Начать тест',
-    facts: [['10 заданий', 'память, внимание, скорость, логика, счёт'], ['10–12 минут', 'на телефоне, без регистрации'], ['Возраст мозга', 'и профиль ваших навыков']],
+    facts: [['13 заданий', 'память, внимание, скорость, логика, счёт'], ['13–15 минут', 'на телефоне, без регистрации'], ['Возраст мозга', 'и профиль ваших навыков']],
     note: 'Проверка себя из интереса и для тренировки. Это не медицинский и не диагностический тест.',
   },
   quiz: {
@@ -315,7 +315,7 @@ const ru = {
     info: {
       h: 'Полезно знать',
       p: 'Задания на память, внимание и скорость становятся легче при регулярной практике. Короткие ежедневные занятия обычно работают лучше, чем редкие длинные.',
-      note: 'Дальше десять заданий, около 10 минут. Ответы анкеты на результат не влияют. Влияют только задания.',
+      note: 'Дальше тринадцать заданий, около 13 минут. Ответы анкеты на результат не влияют. Влияют только задания.',
     },
   },
   tasks: {
@@ -439,7 +439,7 @@ const ru = {
     lead: 'Тест посчитан. Откройте возраст мозга и полный разбор четырёх навыков.',
     freeLbl: 'Уже сейчас: ваш сильный навык',
     skillFree: (skill, age) => `${skill}: как примерно в ${age} лет`,
-    points: ['Возраст вашего мозга', 'Каждый навык в сравнении с типичными результатами вашего возраста', 'Результаты всех 10 заданий', 'Сохраняется: откроете на любом устройстве'],
+    points: ['Возраст вашего мозга', 'Каждый навык в сравнении с типичными результатами вашего возраста', 'Результаты всех 13 заданий', 'Сохраняется: откроете на любом устройстве'],
     price: 'разово · без подписки',
     cta: (p) => `Открыть результат — ${p}`,
     fine: (p) => `Разовый платёж ${p}. Без подписки, ничего не продлевается.`,
@@ -566,11 +566,11 @@ const de = {
   skills: { memory: 'Gedächtnis', focus: 'Fokus', speed: 'Tempo', math: 'Kopfrechnen' },
   land: {
     cnt: { live: 'Live', today: 'haben heute den Test gemacht', total: 'Tests insgesamt abgeschlossen' },
-    kicker: 'Ausführlicher Test · 10 Aufgaben',
+    kicker: 'Ausführlicher Test · 13 Aufgaben',
     h1: 'Wie alt ist Ihr Gehirn heute?',
-    sub: 'Zehn Aufgaben prüfen Gedächtnis, Konzentration, Reaktionstempo, Logik und Kopfrechnen und ermitteln, welchem Alter die Leistung Ihres Gehirns entspricht.',
+    sub: 'Dreizehn Aufgaben prüfen Gedächtnis, Konzentration, Reaktionstempo, Logik und Kopfrechnen und ermitteln, welchem Alter die Leistung Ihres Gehirns entspricht.',
     cta: 'Test starten',
-    facts: [['10 Aufgaben', 'Gedächtnis, Fokus, Tempo, Logik, Rechnen'], ['10–12 Minuten', 'am Handy, ohne Anmeldung'], ['Gehirnalter', 'und Ihr Fähigkeitsprofil']],
+    facts: [['13 Aufgaben', 'Gedächtnis, Fokus, Tempo, Logik, Rechnen'], ['13–15 Minuten', 'am Handy, ohne Anmeldung'], ['Gehirnalter', 'und Ihr Fähigkeitsprofil']],
     note: 'Ein Selbsttest aus Neugier und zum Training. Kein medizinischer oder diagnostischer Test.',
   },
   quiz: {
@@ -591,7 +591,7 @@ const de = {
     info: {
       h: 'Gut zu wissen',
       p: 'Aufgaben für Gedächtnis, Konzentration und Tempo fallen mit regelmäßiger Übung leichter. Kurze tägliche Einheiten bringen meist mehr als seltene lange.',
-      note: 'Als Nächstes: zehn Aufgaben, etwa 10 Minuten. Ihre bisherigen Antworten ändern das Ergebnis nicht. Nur die Aufgaben zählen.',
+      note: 'Als Nächstes: dreizehn Aufgaben, etwa 13 Minuten. Ihre bisherigen Antworten ändern das Ergebnis nicht. Nur die Aufgaben zählen.',
     },
   },
   tasks: {
@@ -715,7 +715,7 @@ const de = {
     lead: 'Ihr Test ist ausgewertet. Schalten Sie Ihr Gehirnalter und die vollständige Auswertung Ihrer vier Fähigkeiten frei.',
     freeLbl: 'Vorschau: Ihre stärkste Fähigkeit',
     skillFree: (skill, age) => `${skill}: entspricht etwa ${age} Jahren`,
-    points: ['Ihr Gehirnalter', 'Jede Fähigkeit im Vergleich mit typischen Werten Ihres Alters', 'Ihre Ergebnisse aller 10 Aufgaben', 'Gespeichert, auf jedem Gerät abrufbar'],
+    points: ['Ihr Gehirnalter', 'Jede Fähigkeit im Vergleich mit typischen Werten Ihres Alters', 'Ihre Ergebnisse aller 13 Aufgaben', 'Gespeichert, auf jedem Gerät abrufbar'],
     price: 'einmalig · kein Abo',
     cta: (p) => `Zahlungspflichtig bestellen – ${p}`, // Pflichtwortlaut der Bestellschaltfläche (§ 312j BGB)
     fine: (p) => `Einmalige Zahlung von ${p}. Kein Abo, keine Verlängerung.`,
@@ -842,11 +842,11 @@ const fr = {
   skills: { memory: 'Mémoire', focus: 'Attention', speed: 'Vitesse', math: 'Calcul mental' },
   land: {
     cnt: { live: 'En direct', today: 'ont fait le test aujourd’hui', total: 'tests terminés au total' },
-    kicker: 'Test détaillé · 10 exercices',
+    kicker: 'Test détaillé · 13 exercices',
     h1: `Quel âge a votre cerveau aujourd’hui${NB}?`,
-    sub: 'Dix exercices évaluent votre mémoire, votre attention, votre vitesse de réaction, votre logique et votre calcul mental, et déterminent l’âge auquel correspond le fonctionnement de votre cerveau.',
+    sub: 'Treize exercices évaluent votre mémoire, votre attention, votre vitesse de réaction, votre logique et votre calcul mental, et déterminent l’âge auquel correspond le fonctionnement de votre cerveau.',
     cta: 'Commencer le test',
-    facts: [['10 exercices', 'mémoire, attention, vitesse, logique, calcul'], ['10–12 minutes', 'sur votre téléphone, sans inscription'], ['Âge cérébral', 'et le profil de vos capacités']],
+    facts: [['13 exercices', 'mémoire, attention, vitesse, logique, calcul'], ['13–15 minutes', 'sur votre téléphone, sans inscription'], ['Âge cérébral', 'et le profil de vos capacités']],
     note: 'Un auto-test par curiosité et pour s’entraîner. Ce n’est ni un test médical ni un diagnostic.',
   },
   quiz: {
@@ -867,7 +867,7 @@ const fr = {
     info: {
       h: 'Bon à savoir',
       p: 'Les exercices de mémoire, d’attention et de vitesse deviennent plus faciles avec une pratique régulière. De courtes séances quotidiennes sont en général plus efficaces que de longues séances occasionnelles.',
-      note: `Ensuite${NB}: dix exercices, environ 10${NB}minutes. Vos réponses jusqu’ici ne changent pas votre score. Seuls les exercices comptent.`,
+      note: `Ensuite${NB}: treize exercices, environ 13${NB}minutes. Vos réponses jusqu’ici ne changent pas votre score. Seuls les exercices comptent.`,
     },
   },
   tasks: {
@@ -991,7 +991,7 @@ const fr = {
     lead: 'Votre test est évalué. Débloquez votre âge cérébral et l’analyse complète de vos quatre compétences.',
     freeLbl: 'Aperçu : votre compétence la plus forte',
     skillFree: (skill, age) => `${skill} : comme à ${age} ans environ`,
-    points: ['Votre âge cérébral', 'Chaque compétence comparée aux valeurs typiques de votre âge', 'Vos résultats aux 10 exercices', 'Enregistré, accessible sur tous vos appareils'],
+    points: ['Votre âge cérébral', 'Chaque compétence comparée aux valeurs typiques de votre âge', 'Vos résultats aux 13 exercices', 'Enregistré, accessible sur tous vos appareils'],
     price: 'paiement unique · sans abonnement',
     cta: (p) => `Commander avec obligation de paiement – ${p}`,
     fine: (p) => `Paiement unique de ${p}. Aucun abonnement, rien ne se renouvelle.`,
