@@ -182,7 +182,8 @@ function landing() {
   // Честная модель: цена и состав покупки — на первом экране, до кнопки. Абзац-описание уступает место карточке цены (те же факты — в плитках ниже)
   const head = U ? `<div class="b-paid"><span class="b-paid-tag"><i aria-hidden="true">✓</i>${esc(U.tag)}</span>
       <div class="b-paid-row"><b class="b-paid-price">${esc(up)}</b><div><b>${esc(U.what)}</b><span>${esc(U.sub)}</span></div></div>
-      ${TRAIN_DAYS ? `<p class="b-paid-inc"><i aria-hidden="true">＋</i>${esc(U.inc(TRAIN_DAYS))}</p>` : ''}</div>${pro}</div>
+      <div class="b-paid-list"><p class="b-paid-end"><i aria-hidden="true">✓</i>${esc(U.end)}</p>
+      ${TRAIN_DAYS ? `<p><i aria-hidden="true">＋</i>${esc(U.inc(TRAIN_DAYS))}</p>` : ''}</div></div>${pro}</div>
     <button class="btn" data-act="start">${esc(T.land.cta)}</button>
     <p class="small muted center b-paid-when">${esc(U.when)}</p>
     <div class="b-counter" data-el="count" hidden></div>`

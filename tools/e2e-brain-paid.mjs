@@ -33,9 +33,9 @@ const BANNED = /\bfree\b|kostenlos|gratis|gratuit|бесплатн|\bIQ\b|dement
 const text = (page, sel = '#app') => page.evaluate((s) => (document.querySelector(s) || document.body).innerText, sel);
 
 const CASES = [
-  { lang: 'en', locale: 'en-GB', tz: 'Europe/London', price: '£9.99', noSub: /no subscription/i, fine: /No subscription, nothing renews/, days: /30 days/, upfront: /price before you start/i, asSaid: /As stated at the start/, until: /Training included until/ },
-  { lang: 'de', locale: 'de-DE', tz: 'Europe/Berlin', price: '9,99 €', noSub: /kein Abo/i, fine: /Kein Abo, keine Verlängerung/, days: /30 Tage/, upfront: /Preis vor dem Start/i, asSaid: /Wie am Anfang angekündigt/, until: /Training inklusive bis/ },
-  { lang: 'fr', locale: 'fr-FR', tz: 'Europe/Paris', price: '9,99 €', noSub: /sans abonnement/i, fine: /Aucun abonnement, rien ne se renouvelle/, days: /30 jours/, upfront: /prix avant de commencer/i, asSaid: /Comme annoncé au départ/, until: /Entraînement inclus jusqu’au/ },
+  { lang: 'en', locale: 'en-GB', tz: 'Europe/London', price: '£9.99', noSub: /no subscription/i, fine: /No subscription, nothing renews/, days: /30 days/, upfront: /this test is paid/i, end: /You pay at the end, after the test/, asSaid: /As stated at the start/, until: /Training included until/ },
+  { lang: 'de', locale: 'de-DE', tz: 'Europe/Berlin', price: '9,99 €', noSub: /kein Abo/i, fine: /Kein Abo, keine Verlängerung/, days: /30 Tage/, upfront: /Dieser Test ist kostenpflichtig/i, end: /Zahlung erst am Ende, nach dem Test/, asSaid: /Wie am Anfang angekündigt/, until: /Training inklusive bis/ },
+  { lang: 'fr', locale: 'fr-FR', tz: 'Europe/Paris', price: '9,99 €', noSub: /sans abonnement/i, fine: /Aucun abonnement, rien ne se renouvelle/, days: /30 jours/, upfront: /ce test est payant/i, end: /Paiement à la fin, après le test/, asSaid: /Comme annoncé au départ/, until: /Entraînement inclus jusqu’au/ },
 ];
 
 for (const c of CASES) {
@@ -51,7 +51,7 @@ for (const c of CASES) {
   await page.goto(base); await page.waitForSelector('.b-paid'); await page.waitForTimeout(700);
   const land = norm(await text(page));
   check(norm(await page.locator('.b-paid-price').textContent()) === c.price, `${L}: на первом экране цена ${c.price} (язык и валюта из браузера)`);
-  check(c.upfront.test(land) && c.noSub.test(land) && c.days.test(land), `${L}: первый экран говорит: цена заранее, без подписки, 30 дней тренировок`);
+  check(c.upfront.test(land) && c.end.test(land) && c.noSub.test(land) && c.days.test(land), `${L}: первый экран говорит: тест платный, оплата в конце, без подписки, 30 дней тренировок`);
   check(!BANNED.test(land), `${L}: на первом экране нет слов «бесплатно», IQ и медицинских обещаний`);
   const box = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { paid: r('.b-paid').bottom, btn: r('[data-act=start]').bottom, vh: innerHeight }; });
   check(box.paid < box.vh && box.btn <= box.vh, `${L}: карточка цены и кнопка «Начать» видны без прокрутки (кнопка до ${Math.round(box.btn)} из ${box.vh})`);

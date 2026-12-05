@@ -22,7 +22,7 @@ const en = {
   land: {
     pro: { h: 'Tasks of this kind are used to assess astronauts and select pilots', sub: 'Working memory · attention · reaction time · mental math', note: 'Our own test, not an official test of any agency.' },
     cnt: { live: 'Live', today: 'took the test today', total: 'tests completed in total' },
-    paid: { tag: 'Honest: the price before you start', what: 'Full result', sub: 'one-off payment · no subscription', inc: (d) => `${d} days of daily brain training included`, when: 'You take the test first and pay only if you want your result.' },
+    paid: { tag: 'Honest: this test is paid', end: 'You pay at the end, after the test', what: 'Full result', sub: 'one-off payment · no subscription', inc: (d) => `${d} days of daily brain training included`, when: 'First do all 15 tasks and see how thorough the test is. You pay only if you want your result.' },
     kicker: 'Detailed test · 15 tasks',
     h1: 'How old is your brain today?',
     sub: 'Fifteen tasks check your memory, attention, reaction speed, logic and mental math, and work out the age your brain performs like.',
@@ -302,7 +302,7 @@ const ru = {
   land: {
     pro: { h: 'Задания такого типа используют при оценке космонавтов и отборе пилотов', sub: 'Рабочая память · внимание · реакция · счёт в уме', note: 'Это наш собственный тест, а не официальный тест какой-либо службы.' },
     cnt: { live: 'Сейчас', today: 'прошли тест сегодня', total: 'тестов пройдено всего' },
-    paid: { tag: 'Честно: цена до начала теста', what: 'Полный результат', sub: 'разовый платёж · без подписки', inc: (d) => `${d} дней ежедневных тренировок мозга включены`, when: 'Сначала тест. Платите, только если захотите увидеть результат.' },
+    paid: { tag: 'Честно: тест платный', end: 'Оплата в конце, после теста', what: 'Полный результат', sub: 'разовый платёж · без подписки', inc: (d) => `${d} дней ежедневных тренировок мозга включены`, when: 'Сначала пройдите все 15 заданий и оцените, насколько тест подробный. Платите, только если захотите результат.' },
     kicker: 'Подробный тест · 15 заданий',
     h1: 'Сколько лет вашему мозгу сегодня?',
     sub: 'Пятнадцать заданий проверят память, внимание, скорость реакции, логику и счёт в уме и определят, какому возрасту соответствует работа вашего мозга.',
@@ -589,7 +589,7 @@ const de = {
   land: {
     pro: { h: 'Aufgaben dieser Art werden bei Astronauten und in der Pilotenauswahl eingesetzt', sub: 'Arbeitsgedächtnis · Aufmerksamkeit · Reaktion · Kopfrechnen', note: 'Unser eigener Test, kein offizieller Test einer Behörde.' },
     cnt: { live: 'Live', today: 'haben heute den Test gemacht', total: 'Tests insgesamt abgeschlossen' },
-    paid: { tag: 'Ehrlich: der Preis vor dem Start', what: 'Vollständiges Ergebnis', sub: 'Einmalzahlung · kein Abo', inc: (d) => `${d} Tage tägliches Gehirntraining inklusive`, when: 'Erst testen: Sie zahlen nur, wenn Sie Ihr Ergebnis sehen möchten.' },
+    paid: { tag: 'Ehrlich: Dieser Test ist kostenpflichtig', end: 'Zahlung erst am Ende, nach dem Test', what: 'Vollständiges Ergebnis', sub: 'Einmalzahlung · kein Abo', inc: (d) => `${d} Tage tägliches Gehirntraining inklusive`, when: 'Machen Sie zuerst alle 15 Aufgaben und sehen Sie, wie gründlich der Test ist. Sie zahlen nur, wenn Sie Ihr Ergebnis möchten.' },
     kicker: 'Ausführlicher Test · 15 Aufgaben',
     h1: 'Wie alt ist Ihr Gehirn heute?',
     sub: 'Fünfzehn Aufgaben prüfen Gedächtnis, Konzentration, Reaktionstempo, Logik und Kopfrechnen und ermitteln, welchem Alter die Leistung Ihres Gehirns entspricht.',
@@ -876,7 +876,7 @@ const fr = {
   land: {
     pro: { h: 'Des exercices de ce type servent à évaluer les astronautes et à sélectionner les pilotes', sub: 'Mémoire de travail · attention · réaction · calcul mental', note: 'Notre propre test, pas un test officiel d’un organisme.' },
     cnt: { live: 'En direct', today: 'ont fait le test aujourd’hui', total: 'tests terminés au total' },
-    paid: { tag: 'Honnête\u00a0: le prix avant de commencer', what: 'Résultat complet', sub: 'paiement unique · sans abonnement', inc: (d) => `${d} jours d’entraînement cérébral quotidien inclus`, when: 'Vous faites d’abord le test et ne payez que si vous voulez voir votre résultat.' },
+    paid: { tag: 'Honnête\u00a0: ce test est payant', end: 'Paiement à la fin, après le test', what: 'Résultat complet', sub: 'paiement unique · sans abonnement', inc: (d) => `${d} jours d’entraînement cérébral quotidien inclus`, when: 'Faites d’abord les 15 exercices et voyez à quel point le test est complet. Vous ne payez que si vous voulez votre résultat.' },
     kicker: 'Test détaillé · 15 exercices',
     h1: `Quel âge a votre cerveau aujourd’hui${NB}?`,
     sub: 'Quinze exercices évaluent votre mémoire, votre attention, votre vitesse de réaction, votre logique et votre calcul mental, et déterminent l’âge auquel correspond le fonctionnement de votre cerveau.',
