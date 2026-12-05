@@ -139,7 +139,12 @@ const pushHist = () => { try { history.pushState(null, ''); } catch { /* нет 
 // Разовая покупка результата (plan 'once', 03.12.2026) открывает только результат; тренировки — подписка
 const ONCE = B.once && B.once.enabled !== false && B.once.prices && B.once.ids ? B.once : null;
 const isOnce = () => !!(st.sub && st.sub.plan === 'once' && Date.now() < st.sub.paidUntil);
-const subActive = () => !!(st.sub && st.sub.plan !== 'once' && Date.now() < st.sub.paidUntil);
+// Честная модель (05.12.2026): цена на первом экране; в разовую покупку входят тренировки на TRAIN_DAYS дней от оплаты
+const UPFRONT = !!(ONCE && ONCE.upfront && ONCE.prices[CUR] && ONCE.ids[CUR]);
+const TRAIN_DAYS = (ONCE && Number(ONCE.trainDays)) || 0;
+const trainUntil = () => (st.sub ? st.sub.startedAt + TRAIN_DAYS * DAY : 0);
+const onceTrain = () => isOnce() && TRAIN_DAYS > 0 && Date.now() < trainUntil();
+const subActive = () => !!(st.sub && Date.now() < st.sub.paidUntil && (st.sub.plan !== 'once' || onceTrain()));
 const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const SK_ICON = { memory: '🧠', focus: '🎯', speed: '⚡', math: '➕' };
 const unit = (id, v) => T.unit[META[id].unit](v);
@@ -172,11 +177,21 @@ function counterShow() {
 
 function landing() {
   set({ step: 'landing' }); setTimeout(counterShow, 0);
-  screen(`${langSwitch()}<div class="hero">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1>
-    <div class="b-pro"><span class="b-pro-ic" aria-hidden="true">🚀</span><div><b>${esc(T.land.pro.h)}</b><span>${esc(T.land.pro.sub)}</span></div></div>
+  const U = UPFRONT ? T.land.paid : null, up = U ? money(ONCE.prices[CUR]) : '';
+  const pro = `<div class="b-pro"><span class="b-pro-ic" aria-hidden="true">🚀</span><div><b>${esc(T.land.pro.h)}</b><span>${esc(T.land.pro.sub)}</span></div></div>`;
+  // Честная модель: цена и состав покупки — на первом экране, до кнопки. Абзац-описание уступает место карточке цены (те же факты — в плитках ниже)
+  const head = U ? `<div class="b-paid"><span class="b-paid-tag"><i aria-hidden="true">✓</i>${esc(U.tag)}</span>
+      <div class="b-paid-row"><b class="b-paid-price">${esc(up)}</b><div><b>${esc(U.what)}</b><span>${esc(U.sub)}</span></div></div>
+      ${TRAIN_DAYS ? `<p class="b-paid-inc"><i aria-hidden="true">＋</i>${esc(U.inc(TRAIN_DAYS))}</p>` : ''}</div>${pro}</div>
+    <button class="btn" data-act="start">${esc(T.land.cta)}</button>
+    <p class="small muted center b-paid-when">${esc(U.when)}</p>
+    <div class="b-counter" data-el="count" hidden></div>`
+    : `${pro}
     <p class="promise">${esc(T.land.sub)}</p></div>
     <div class="b-counter" data-el="count" hidden></div>
-    <button class="btn" data-act="start">${esc(T.land.cta)}</button>
+    <button class="btn" data-act="start">${esc(T.land.cta)}</button>`;
+  screen(`${langSwitch()}<div class="hero${U ? ' b-hero-paid' : ''}">${ART}<span class="tag">${esc(T.land.kicker)}</span><h1>${esc(T.land.h1)}</h1>
+    ${head}
     <ul class="b-facts">${T.land.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul>
     <p class="small muted center">${esc(T.land.pro.note)} ${esc(T.land.note)}</p>
     <div class="grow"></div>
@@ -580,20 +595,20 @@ function oncePaywall(note = '') {
     R.math && num(R.math.right) ? ['math', L.stat.math(Number(R.math.right))] : null,
   ].filter(Boolean);
   const sAge = r.strongest && r.skillAges ? r.skillAges[r.strongest] : null;
-  screen(`${previewBar()}<div class="b-ready"><span class="ok" aria-hidden="true">✓</span><h1>${esc(O.h)}</h1><p class="muted">${esc(O.lead)}</p></div>
+  screen(`${previewBar()}<div class="b-ready"><span class="ok" aria-hidden="true">✓</span><h1>${esc(O.h)}</h1><p class="muted">${esc(UPFRONT ? O.leadUp(money(price), TRAIN_DAYS) : O.lead)}</p></div>
     ${r.strongest && sAge != null ? `<div class="b-free ph-no-capture"><span>${esc(O.freeLbl)}</span><b>${SK_ICON[r.strongest]} ${esc(O.skillFree(T.skills[r.strongest], sAge))}</b></div>` : ''}
     <div class="b-stats ph-no-capture"><h3>${esc(L.statsH)}</h3><ul>${stats.map(([k, t]) => `<li><i>${SK_ICON[k]}</i>${esc(t)}</li>`).join('')}</ul></div>
     <div class="b-age b-age-lock ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num"><span class="q" aria-hidden="true">??</span><small>${esc(L.hidden)}</small></div></div>
     <div class="paywall" id="paywall">${note ? `<p class="err">${esc(note)}</p>` : ''}
-    <ul class="points">${O.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <ul class="points">${[...O.points, ...(TRAIN_DAYS ? [O.pointTrain(TRAIN_DAYS)] : [])].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="price-card b-onceprice" id="plans" data-el="plans"><div class="b-oprice"><b>${esc(money(price))}</b><span>${esc(O.price)}</span></div>
       <button class="btn" data-act="pay" data-el="paybtn">${esc(O.cta(money(price)))}</button>
-      <p class="fine consent-line" data-el="fine">${esc(O.fine(money(price)) + (needWithdrawal() ? ' ' + P.instant(false) : ''))}</p>
+      <p class="fine consent-line" data-el="fine">${esc(O.fine(money(price)) + (needWithdrawal() ? ' ' + O.instant : ''))}</p>
       <p class="b-paywith"><span>${esc(L.payWith)}</span>${payIcons()}</p>
       <p class="small center muted b-seller">${esc(O.seller)}</p></div>
     <div class="b-counter" data-el="count" hidden></div>
     <details class="fold"><summary>${esc(O.howH)}</summary><p>${esc(O.howP)}</p></details>
-    ${O.faq.map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
+    ${[...O.faq, ...(TRAIN_DAYS ? [O.faqTrain(TRAIN_DAYS)] : [])].map(([q, a]) => `<details class="fold"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
     <p class="fine">${esc(T.disclaimer)}</p>
     ${legalLinks()}</div>
     <button class="link center" data-act="restore">${esc(P.restore)}</button>
@@ -635,7 +650,8 @@ function fullResult() {
   const up = PW && PW.prices[CUR] && PW.discountIds[CUR] && IDS[CUR] && IDS[CUR][PW.plan], first = up ? PW.prices[CUR] : 0, reg = PRICE[PW && PW.plan];
   screen(`<h1 class="rtitle">${esc(O.doneH)}</h1>${ageCard(r)}
     <div class="b-card"><h2>${esc(T.home.skillsH)}</h2>${bars(r)}${extraList()}</div>
-    ${up ? `<div class="b-card b-up"><h2>${esc(O.upH)}</h2><p>${esc(O.upP(money(first), money(reg)))}</p>
+    ${onceTrain() ? `<div class="b-card b-up b-train"><h2>${esc(O.trainH(TRAIN_DAYS))}</h2><p>${esc(O.trainP(fmtDate(trainUntil())))}</p>
+      <button class="btn" data-act="train">${esc(O.trainCta)}</button></div>` : up ? `<div class="b-card b-up"><h2>${esc(O.upH)}</h2><p>${esc(O.upP(money(first), money(reg)))}</p>
       <button class="btn" data-act="up" data-el="paybtn">${esc(P.cta(money(first)))}</button>
       <p class="fine consent-line">${esc(L.fine(money(first), money(reg)) + (needWithdrawal() ? ' ' + P.instant(true) : ''))}</p></div>` : ''}
     <button class="link center" data-act="share">${esc(T.result.share)}</button>
@@ -644,6 +660,7 @@ function fullResult() {
     ${legalLinks()}`, {
     share: () => share(r),
     again: () => retake(),
+    train: () => { track('train_open'); home(); },
     up: (btn) => {
       if (btn.disabled) return;
       btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000);
@@ -693,7 +710,7 @@ function activateServer() {
   const r = st.result, once = !!(st.sub && st.sub.plan === 'once'), p = planOf((st.sub && st.sub.plan) || st.payPlan), amount = st.payAmount ?? (once ? ONCE.prices[CUR] : PRICE[p.id]);
   return subapi.activate({ orderRef: st.orderId, ...(st.email ? { email: st.email } : {}), currency: CUR, first: amount, regular: st.payRegular ?? amount, test: false, lang: LANG,
     // Ответы анкеты про сон, спорт и привычки на сервер НЕ уходят: они нужны только для советов на этом устройстве
-    quiz: { product: B.product, plan: once ? 'once' : p.id, age: st.age, focus: st.focus, mins: st.mins, ...(st.waiver ? { waiver: true } : {}) },
+    quiz: { product: B.product, plan: once ? 'once' : p.id, age: st.age, focus: st.focus, mins: st.mins, ...(once && TRAIN_DAYS ? { train: TRAIN_DAYS } : {}), ...(st.waiver ? { waiver: true } : {}) },
     results: r ? { product: B.product, brainAge: r.brainAge, levels: r.levels, values: r.values } : { product: B.product } })
     .then((x) => { set({ subToken: x.token, ...(x.email ? { email: x.email } : {}), sub: { ...st.sub, ...subapi.fromServer(x.sub), orderId: st.orderId } }); track('sub_server', { ok: true }); return true; })
     .catch((e) => { if (e && e.status === 402 && st.sub && !st.sub.test) set({ sub: null, subToken: null }); track('sub_server', { ok: false }); return false; }); // 402: заказ не оплачен или деньги возвращены
@@ -751,6 +768,7 @@ function habitTips() {
   return out;
 }
 function subLine() {
+  if (st.sub.plan === 'once') return T.once.trainUntil(fmtDate(trainUntil()));
   const s = st.sub, p = planOf(s.plan);
   return s.status === 'active' ? T.sub.nextCharge(fmtDate(s.paidUntil), money(s.price ?? PRICE[p.id])) : T.sub.cancelledUntil(fmtDate(s.paidUntil));
 }
@@ -762,6 +780,7 @@ function extraList() {
   return `<ul class="b-glist b-extra">${ids.map((g) => `<li><span class="gi" aria-hidden="true">${META[g].icon}</span><span class="gn"><b>${esc(T.games[g].name)}</b><small>${esc(T.skills[META[g].skill])}</small></span><b>${esc(fmt(g, x[g]))}</b></li>`).join('')}</ul>`;
 }
 function home() {
+  if (isOnce() && st.result && !st.fullShown) return fullResult(); // разовая покупка: сначала показать сам результат
   if (!subActive()) return st.result ? offer() : landing();
   const r = st.result, H = T.home;
   if (!r) { // подписка есть (ссылка из письма на новом устройстве), а тест здесь не пройден
@@ -792,13 +811,14 @@ function home() {
     ${tips.length ? `<details class="fold"><summary>${esc(H.habitsH)}</summary><ul class="b-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <details class="fold"><summary>${esc(H.gamesH)}</summary><ul class="b-glist">${Object.keys(META).map((id) => gi(id, isOpen(id, day) ? `<button class="b-mini" data-act="free" data-k="${id}">${esc(H.play)}</button>` : `<span class="small muted b-lock">🔒 ${esc(H.opensWeek(UNLOCK[id]))}</span>`)).join('')}</ul></details>
     <p class="small muted center">${esc(subLine())}</p>
-    <button class="link center" data-act="manage">${esc(H.manage)}</button>
+    ${st.sub.plan === 'once' ? `<button class="link center" data-act="full">${esc(T.once.doneH)}</button>` : `<button class="link center" data-act="manage">${esc(H.manage)}</button>`}
     <p class="fine">${esc(T.disclaimer)}</p>
     ${legalLinks()}`, {
     start: () => { track('daily_open', { n: day, left: left.length }); daily(); },
     retest: () => { track('retest_open', { n: st.ages.length }); set({ task: 0, rraw: {} }); taskIntro('retest'); },
     free: (b) => { track('free_play', { key: b.dataset.k }); playGame(b.dataset.k, { free: true }); },
     manage: () => { track('sub_manage_open'); manage(); },
+    full: () => fullResult(),
   });
   if (!st.homeShown) { track('report_shown'); set({ homeShown: true }); }
 }
@@ -862,6 +882,7 @@ function finishRetest() {
 function manage(confirm = false) {
   const S = T.sub, sub = st.sub;
   if (!sub) return route();
+  if (sub.plan === 'once') return home(); // разовая покупка: подписки нет, управлять нечем
   set({ step: 'manage' });
   const p = planOf(sub.plan), row = (k, v) => `<div class="rowline"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
   const change = async (action) => {
@@ -907,6 +928,7 @@ function cancelForm() {
 }
 
 function route() {
+  if (isOnce() && st.result && !st.fullShown) return fullResult(); // после оплаты сначала сам результат, потом тренировки
   if (subActive()) return st.step === 'manage' ? manage() : home();
   if (isOnce() && st.result) return fullResult();
   if (st.step === 'quiz') return quiz();
@@ -994,7 +1016,7 @@ async function boot() {
     }
   }
   if (params.get('cancel')) { cleanUrl(); return cancelForm(); }
-  track('open', { ref: document.referrer ? (() => { try { return new URL(document.referrer).hostname; } catch { return ''; } })() : '', utm: params.get('utm_source') || '' });
+  track('open', { ...(UPFRONT ? { upfront: 1 } : {}), ref: document.referrer ? (() => { try { return new URL(document.referrer).hostname; } catch { return ''; } })() : '', utm: params.get('utm_source') || '' });
   route();
 }
 boot();

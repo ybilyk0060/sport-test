@@ -17,7 +17,10 @@ const server = http.createServer(async (req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
     const file = join(root, p);
     if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // Этот прогон проверяет подписочный путь (он остаётся в коде: продолжение после 30 включённых дней и запасной вариант).
+    // Честная модель с ценой на первом экране проверяется отдельно: tools/e2e-brain-paid.mjs
+    if (p === '/js/config.js') body = Buffer.from(String(body).replace('once: { enabled: true, upfront: true,', 'once: { enabled: false, upfront: false,'));
     res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
   } catch { if (!req.url.includes('favicon')) console.log('404', req.url); res.writeHead(404); res.end('not found'); }

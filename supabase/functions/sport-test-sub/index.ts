@@ -186,9 +186,14 @@ function brainMail(s: Record<string, unknown>, link: string) {
   // Разовая покупка полного результата (03.12.2026): без подписки и продления
   if (isOnceSub(s as any)) {
     const paid1 = money(Number(s.first_amount), String(s.currency), L);
-    if (L === "de") return { subject: "Ihr Ergebnis ist freigeschaltet: Gehirnalter-Test", text: `Vielen Dank! Ihre Zahlung von ${paid1} ist bestätigt. Das ist ein Einmalkauf: kein Abo, keine Verlängerung.\n\nIhr vollständiges Ergebnis auf jedem Gerät öffnen:\n${link}\n\nDer Gehirnalter-Test ist ein Trainingswerkzeug, kein medizinischer Test.\n\nFragen: ${BRAIN_FROM}` };
-    if (L === "fr") return { subject: "Votre résultat est débloqué\u00a0: test d’âge cérébral", text: `Merci\u00a0! Votre paiement de ${paid1} est confirmé. C’est un achat unique\u00a0: aucun abonnement, rien ne se renouvelle.\n\nOuvrez votre résultat complet sur n’importe quel appareil\u00a0:\n${link}\n\nLe test d’âge cérébral est un outil d’entraînement, pas un test médical.\n\nQuestions\u00a0: ${BRAIN_FROM}` };
-    return { subject: "Your result is unlocked: Brain Age Test", text: `Thank you! Your payment of ${paid1} is confirmed. This is a one-off purchase: no subscription, nothing renews.\n\nOpen your full result on any device:\n${link}\n\nBrain Age Test is a training tool, not a medical test.\n\nQuestions: ${BRAIN_FROM}` };
+    // 05.12.2026: в разовую покупку могут входить ежедневные тренировки (quiz.train — число дней, приходит с сайта вместе с заказом)
+    const td = Math.min(365, Math.max(0, Math.round(Number((s as any).quiz?.train) || 0)));
+    const tr = !td ? "" : L === "de" ? `\n\nInklusive: ${td} Tage tägliches Gehirntraining. Öffnen Sie dafür denselben Link. Danach wird nichts automatisch abgebucht.`
+      : L === "fr" ? `\n\nInclus\u00a0: ${td} jours d’entraînement cérébral quotidien, par le même lien. Ensuite, rien n’est prélevé automatiquement.`
+      : `\n\nIncluded: ${td} days of daily brain training, opened with the same link. After that nothing is charged automatically.`;
+    if (L === "de") return { subject: "Ihr Ergebnis ist freigeschaltet: Gehirnalter-Test", text: `Vielen Dank! Ihre Zahlung von ${paid1} ist bestätigt. Das ist ein Einmalkauf: kein Abo, keine Verlängerung.\n\nIhr vollständiges Ergebnis auf jedem Gerät öffnen:\n${link}${tr}\n\nDer Gehirnalter-Test ist ein Trainingswerkzeug, kein medizinischer Test.\n\nFragen: ${BRAIN_FROM}` };
+    if (L === "fr") return { subject: "Votre résultat est débloqué\u00a0: test d’âge cérébral", text: `Merci\u00a0! Votre paiement de ${paid1} est confirmé. C’est un achat unique\u00a0: aucun abonnement, rien ne se renouvelle.\n\nOuvrez votre résultat complet sur n’importe quel appareil\u00a0:\n${link}${tr}\n\nLe test d’âge cérébral est un outil d’entraînement, pas un test médical.\n\nQuestions\u00a0: ${BRAIN_FROM}` };
+    return { subject: "Your result is unlocked: Brain Age Test", text: `Thank you! Your payment of ${paid1} is confirmed. This is a one-off purchase: no subscription, nothing renews.\n\nOpen your full result on any device:\n${link}${tr}\n\nBrain Age Test is a training tool, not a medical test.\n\nQuestions: ${BRAIN_FROM}` };
   }
   const price = money(Number(s.regular_amount) || Number(s.first_amount), String(s.currency), L), days = Number(s.period_days) || 28, w = Math.max(1, Math.round(days / 7));
   // paid — что списано сейчас (первый платёж может быть со скидкой, пока идёт таймер); price — обычная цена продления
