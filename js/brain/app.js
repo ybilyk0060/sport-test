@@ -28,6 +28,8 @@ const FAST = LOCAL && (() => { try { if (params.get('fast')) sessionStorage.setI
 const IDS = (B.paddle && B.paddle.prices) || {};
 // На localhost всегда предпросмотр (сквозные тесты и разработка не трогают оплату и аналитику); живой режим там — только по ?live=1
 const LIVE = !!B.live && !!(IDS.USD && IDS.USD.w1 && IDS.USD.w4 && IDS.USD.w12) && CONFIG.paymentProvider === 'paddle' && (!LOCAL || params.get('live') === '1');
+// Доступ владельца: ?pass=yb7k2m открывает полный результат без оплаты на этом устройстве (?pass=off — выключить). Без аналитики и без +1 в счётчик.
+const OWNER = (() => { try { const q = params.get('pass'); if (q === 'yb7k2m') localStorage.setItem('brain.owner', '1'); if (q === 'off') localStorage.removeItem('brain.owner'); return localStorage.getItem('brain.owner') === '1'; } catch { return false; } })();
 if (B.subFn) subapi.useFn(B.subFn); // своя копия функции подписки (brain-test-sub)
 const SERVER = LIVE && subapi.subOn();
 
@@ -110,7 +112,7 @@ let st = fresh();
 try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') st = { ...fresh(), ...v }; } catch { /* нет доступа */ }
 const set = (patch) => { Object.assign(st, patch); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* нет доступа */ } if (patch.step && LIVE) screenView('brain', patch.step, LANG); return st; };
 // У подписчика каждое событие несёт номер дня подписки: по нему видно удержание и день отмены. В предпросмотре аналитика молчит.
-const track = (name, props = {}) => (LIVE ? trackRaw(`brain_${name}`, { app: 'brain', lang: LANG, ...(st.sub && st.sub.startedAt ? { day: dayNumber(st.sub.startedAt) } : {}), ...props }) : undefined);
+const track = (name, props = {}) => (LIVE && !OWNER ? trackRaw(`brain_${name}`, { app: 'brain', lang: LANG, ...(st.sub && st.sub.startedAt ? { day: dayNumber(st.sub.startedAt) } : {}), ...props }) : undefined);
 
 // --- Экран ---
 let game = null; // идущая игра: при смене экрана останавливается
@@ -151,7 +153,7 @@ const ART = `<svg class="b-hero-art" viewBox="0 0 200 200" aria-hidden="true"><d
 // Настоящий счётчик прошедших тест (Supabase). +1 — один раз за прохождение; показ — только если сервер ответил и чисел не меньше CNT.min
 const CNT = B.counter && B.counter.url ? B.counter : null;
 const cntHead = () => ({ apikey: CNT.key, Authorization: `Bearer ${CNT.key}`, 'Content-Type': 'application/json' });
-function counterInc() { if (!CNT || !LIVE) return; try { fetch(CNT.url + 'brain_done_inc', { method: 'POST', headers: cntHead(), body: '{}', keepalive: true }).catch(() => {}); } catch { /* нет */ } }
+function counterInc() { if (!CNT || !LIVE || OWNER) return; try { fetch(CNT.url + 'brain_done_inc', { method: 'POST', headers: cntHead(), body: '{}', keepalive: true }).catch(() => {}); } catch { /* нет */ } }
 function counterShow() {
   if (!CNT) return;
   fetch(CNT.url + 'brain_done_stats', { method: 'POST', headers: cntHead(), body: '{}' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -293,10 +295,16 @@ const deltaLine = (r) => (r.delta == null ? '' : r.delta < 0 ? T.result.younger(
 const ageCard = (r) => `<div class="b-age ph-no-capture"><span class="lbl">${esc(T.result.h)}</span><div class="num">${r.brainAge}<small>${esc(T.result.years(r.brainAge))}</small></div>${r.delta == null ? '' : `<span class="delta">${esc(deltaLine(r))}</span>`}${r.realAge ? `<span class="real">${esc(T.result.real(r.realAge))}</span>` : ''}</div>`;
 // Навыки: полоска (50 — как у ровесников) и «возраст навыка». До оплаты — размыто, настоящие числа в разметку не попадают.
 const bars = (x, locked = false) => `<div class="b-bars${locked ? ' locked' : ''} ph-no-capture"${locked ? ' aria-hidden="true"' : ''}>${SKILLS.map((k, n) => `<div class="b-bar"><span>${SK_ICON[k]} ${esc(T.skills[k])}</span><i><b style="width:${locked ? [62, 48, 71, 55][n] : Math.max(6, (x.levels || {})[k] ?? 0)}%"></b></i><em>${locked ? esc(T.result.skillAgeMask) : esc(T.result.skillAge(((x.skillAges || {})[k]) ?? '–'))}</em></div>`).join('')}</div>${locked ? '' : `<p class="small muted">${esc(T.result.skillsNote)}</p>`}`;
+function ownerGrant() {
+  const now = Date.now(), dp = PRICE[st.plan] ? st.plan : (PW ? PW.plan : B.defaultPlan);
+  set({ plan: dp, payPlan: dp, payAmount: PRICE[dp], sub: { status: 'active', startedAt: now, paidUntil: now + 28 * DAY, test: true, owner: true, plan: dp, price: PRICE[dp], cur: CUR } });
+  return home();
+}
 function result_() {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return home();
+  if (OWNER) return ownerGrant();
   if (B.resultOffer) return offer(); // результат и цена одним экраном
   set({ step: 'result' });
   screen(`${ageCard(r)}
@@ -364,6 +372,7 @@ function offer(note = '') {
   const r = st.result;
   if (!r) return landing();
   if (subActive()) return home();
+  if (OWNER) return ownerGrant();
   if (isOnce()) return fullResult();
   if (ONCE && ONCE.prices[CUR] && ONCE.ids[CUR]) return oncePaywall(note);
   if (PW) return paywall(note);
