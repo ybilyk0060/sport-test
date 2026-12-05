@@ -126,7 +126,7 @@ async function runTestTasks(page, prefix, allIntros = false) {
   check((await page.locator('.b-preview').count()) === 0, 'первый экран без плашки предпросмотра');
   await page.waitForSelector('.b-counter:not([hidden])', { timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(1200); // счёт от 0 до числа
-  check(/^12took the test today431tests completed in total$/.test((await page.locator('.b-counter .nums').first().textContent()).trim()), 'счётчик на первом экране: 12 сегодня, 431 всего');
+  check(/^431tests completed in total$/.test((await page.locator('.b-counter .cnt-txt').first().textContent()).trim()), 'счётчик на первом экране: только 431 всего');
   await shot(page, 'landing-counter');
   await act(page, 'start').click();
   await page.waitForSelector('[data-el=age]');
