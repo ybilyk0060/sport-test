@@ -284,7 +284,7 @@ CONFIG.brain = {
   // 05.12.2026, Юрий: проверяем честную модель — цена названа на первом экране и в рекламе («результат стоит 9,99»),
   // разовый платёж без подписки, в цену входят ежедневные тренировки на trainDays дней (доступ к результату — 365 дней).
   // upfront: true — карточка с ценой на первом экране. Цены Paddle (те же id) перед выкладкой поставить 9,99.
-  once: { enabled: true, upfront: true, trainDays: 30, prices: { USD: 9.99, GBP: 9.99, EUR: 9.99, AUD: 15.99, CAD: 13.99, NZD: 16.99 },
+  once: { enabled: true, upfront: false, trainDays: 30, prices: { USD: 9.99, GBP: 9.99, EUR: 9.99, AUD: 15.99, CAD: 13.99, NZD: 16.99 },
     ids: { USD: 'pri_01m8vyg2dg3j1qf7cxsj4e33a6', GBP: 'pri_01m8vyg8cxv1j6gndkp96e2f9t', EUR: 'pri_01m8vyh0pbzxt5t9yvf4kjw22n', AUD: 'pri_01m8vyh7808rhm373r13a00rpn', CAD: 'pri_01m8vyhdra2y0vd556dba782g9', NZD: 'pri_01m8vyhtp11259f8v656s55ca9' } },
   counter: { url: 'https://hcnlzndlivlojdqmzbgi.supabase.co/rest/v1/rpc/', key: 'sb_publishable_wrQkgLlvODGr2uVThJBBng_om7Cghh7', min: 50 },
   refundDays: 14,
