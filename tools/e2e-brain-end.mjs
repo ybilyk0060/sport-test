@@ -33,9 +33,9 @@ const BANNED = /\bfree\b|kostenlos|gratis|gratuit|бесплатн|\bIQ\b|dement
 const text = (page, sel = '#app') => page.evaluate((s) => (document.querySelector(s) || document.body).innerText, sel);
 
 const CASES = [
-  { lang: 'en', locale: 'en-GB', tz: 'Europe/London', price: '£9.99', noSub: /no subscription/i, fine: /No subscription, nothing renews/, days: /30 days/, upfront: /this test is paid/i, end: /You pay at the end, after the test/, asSaid: /As stated at the start/, until: /Training included until/ },
-  { lang: 'de', locale: 'de-DE', tz: 'Europe/Berlin', price: '9,99 €', noSub: /kein Abo/i, fine: /Kein Abo, keine Verlängerung/, days: /30 Tage/, upfront: /Dieser Test ist kostenpflichtig/i, end: /Zahlung erst am Ende, nach dem Test/, asSaid: /Wie am Anfang angekündigt/, until: /Training inklusive bis/ },
-  { lang: 'fr', locale: 'fr-FR', tz: 'Europe/Paris', price: '9,99 €', noSub: /sans abonnement/i, fine: /Aucun abonnement, rien ne se renouvelle/, days: /30 jours/, upfront: /ce test est payant/i, end: /Paiement à la fin, après le test/, asSaid: /Comme annoncé au départ/, until: /Entraînement inclus jusqu’au/ },
+  { lang: 'en', locale: 'en-GB', tz: 'Europe/London', price: '£7.99', noSub: /no subscription/i, fine: /No subscription, nothing renews/, days: /30 days/, upfront: /this test is paid/i, end: /You pay at the end, after the test/, asSaid: /As stated at the start/, until: /Training included until/ },
+  { lang: 'de', locale: 'de-DE', tz: 'Europe/Berlin', price: '7,99 €', noSub: /kein Abo/i, fine: /Kein Abo, keine Verlängerung/, days: /30 Tage/, upfront: /Dieser Test ist kostenpflichtig/i, end: /Zahlung erst am Ende, nach dem Test/, asSaid: /Wie am Anfang angekündigt/, until: /Training inklusive bis/ },
+  { lang: 'fr', locale: 'fr-FR', tz: 'Europe/Paris', price: '7,99 €', noSub: /sans abonnement/i, fine: /Aucun abonnement, rien ne se renouvelle/, days: /30 jours/, upfront: /ce test est payant/i, end: /Paiement à la fin, après le test/, asSaid: /Comme annoncé au départ/, until: /Entraînement inclus jusqu’au/ },
 ];
 
 for (const c of CASES) {
@@ -99,7 +99,7 @@ for (const c of CASES) {
 
   // 7. Условия: разовая покупка описана
   const legal = await (await ctx.request.get(`${origin}/legal-brain-${c.lang}.html`)).text();
-  check(/9[.,]99/.test(legal) && /30\s/.test(legal), `${L}: в условиях описана разовая покупка 9,99 и 30 дней тренировок`);
+  check(/7[.,]99/.test(legal) && /30\s/.test(legal), `${L}: в условиях описана разовая покупка 9,99 и 30 дней тренировок`);
   check(pageErrors.length === 0, `${L}: ошибок на странице нет${pageErrors.length ? ': ' + pageErrors.join(' | ') : ''}`);
   await ctx.close();
 }
