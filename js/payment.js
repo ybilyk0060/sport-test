@@ -1,4 +1,6 @@
 // Оплата за одним интерфейсом. Данные карт на нашей странице НЕ вводятся никогда:
+// Языки окна оплаты Paddle, которые мы передаём как есть. Украинского в списке Paddle не нашли (9.12): для uk окно оплаты на английском.
+const PADDLE_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl', 'pt', 'sv', 'da', 'no', 'ja', 'ko', 'tr', 'hu'];
 // провайдер = «куда перейти» + «как понять, что оплата прошла».
 //
 // Интерфейс провайдера:
@@ -11,9 +13,9 @@
 //   2) подтверждение оплаты брать из серверного callback провайдера, а не из адреса возврата;
 //   3) поменять CONFIG.paymentProvider.
 
-import { CONFIG } from './config.js?v=d182b1b-mx34snko';
-import { track } from './store.js?v=d182b1b-mx34snko';
-import { adContext } from './analytics.js?v=d182b1b-mx34snko';
+import { CONFIG } from './config.js?v=45b81e9-mxgeod3o';
+import { track } from './store.js?v=45b81e9-mxgeod3o';
+import { adContext } from './analytics.js?v=45b81e9-mxgeod3o';
 
 const testProvider = {
   name: 'test',
@@ -154,7 +156,7 @@ const paddleProvider = {
       ...(email ? { customer: { email, ...(country() ? { address: { countryCode: country() } } : {}) } } : {}),
       // order_ref — связь с заказом; остальное — для покупки в Meta с сервера (Conversions API), email только в виде хеша
       customData: { order_ref: orderId, ...adContext(), ...(em ? { em } : {}), ...(country() ? { country: country() } : {}) },
-      settings: { displayMode: 'overlay', variant: 'one-page', theme: 'light', locale: lang || 'en', allowLogout: false, successUrl: done.toString() },
+      settings: { displayMode: 'overlay', variant: 'one-page', theme: 'light', locale: PADDLE_LOCALES.includes(lang) ? lang : 'en', allowLogout: false, successUrl: done.toString() },
     });
     P.Checkout.open(opts(code ? { discountCode: code } : intro));
   },

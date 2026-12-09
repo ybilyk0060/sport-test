@@ -4,8 +4,8 @@
 // ничего не пишется в браузер, человек анонимен и не склеивается между визитами, записей сессий нет. Видео, точки тела и ответы о ребёнке наружу не уходят:
 // в события идут только имя шага, номер вопроса, ключ упражнения, сумма и валюта.
 
-import { CONFIG } from './config.js?v=d182b1b-mx34snko';
-import { T } from './i18n/index.js?v=d182b1b-mx34snko';
+import { CONFIG } from './config.js?v=45b81e9-mxgeod3o';
+import { T } from './i18n/index.js?v=45b81e9-mxgeod3o';
 
 const KEY = 'sporttest.consent';
 let consent = null;
@@ -165,7 +165,7 @@ export function initConsent() {
   const el = document.createElement('div');
   el.className = 'consent';
   document.body.classList.add('has-consent');
-  el.innerHTML = `<p>${C.text} <a href="${T.meta.lang === 'uk' ? 'privacy.html' : `privacy-${T.meta.lang}.html`}">${C.more}</a></p><div><button data-c="necessary">${C.decline}</button><button data-c="all" class="primary">${C.accept}</button></div>`;
+  el.innerHTML = `<p>${C.text} <a href="${T.meta.lang === 'de' ? 'privacy-de.html' : 'privacy-en.html'}">${C.more}</a></p><div><button data-c="necessary">${C.decline}</button><button data-c="all" class="primary">${C.accept}</button></div>`;
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-c]'); if (!b) return;
     consent = b.dataset.c;

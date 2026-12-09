@@ -1,10 +1,10 @@
 // Языки. Основной — английский (рынки США, Канада, Великобритания, Австралия), немецкий — Германия и Австрия,
 // украинский — Украина. Выбор: ?lang=en|de|uk (запоминается), иначе язык браузера, иначе en.
-import en from './en.js?v=d182b1b-mx34snko';
-import de from './de.js?v=d182b1b-mx34snko';
-import uk from './uk.js?v=d182b1b-mx34snko';
-import { CONFIG } from '../config.js?v=d182b1b-mx34snko';
-import { STUDIO } from '../engine/specs-studio.js?v=d182b1b-mx34snko';
+import en from './en.js?v=45b81e9-mxgeod3o';
+import de from './de.js?v=45b81e9-mxgeod3o';
+import uk from './uk.js?v=45b81e9-mxgeod3o';
+import { CONFIG } from '../config.js?v=45b81e9-mxgeod3o';
+import { STUDIO } from '../engine/specs-studio.js?v=45b81e9-mxgeod3o';
 
 const ALL = { en, de, uk };
 // Только включённые в CONFIG.languages; первый в списке — язык по умолчанию
@@ -19,7 +19,7 @@ function pick() {
   for (const l of langs) {
     const c = String(l || '').slice(0, 2).toLowerCase();
     const linkOnly = CONFIG.linkOnlyLanguages || [];
-    if ((c === 'uk' || c === 'ru') && LOCALES.uk && !linkOnly.includes('uk')) return 'uk'; // русской версии нет
+    if (c === 'uk' && LOCALES.uk && !linkOnly.includes('uk')) return 'uk'; // 9.12: русский телефон — английская версия (как js/beta/lang.js)
     if (c === 'de' && LOCALES.de) return 'de';
     if (c === 'en' && LOCALES.en) return 'en';
   }

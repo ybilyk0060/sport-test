@@ -6,14 +6,14 @@
 //   основной сайт — те же экраны + аналитика и пиксели (js/analytics.js), настоящая оплата Paddle (js/payment.js);
 //                   после оплаты работает прежняя программа (js/app.js): проверка оплаты, подписка, отчёт, тренировки.
 // Не переносим из чужих воронок: счётчики «купили за час», выдуманные отзывы, колесо с заданным исходом.
-import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js?v=d182b1b-mx34snko';
-import { profile, refine } from './scoring.js?v=d182b1b-mx34snko';
-import { LIVE, LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js?v=d182b1b-mx34snko';
-import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js?v=d182b1b-mx34snko';
-import { funnelLanding } from './landing.js?v=d182b1b-mx34snko';
+import { QUIZ, SCALE, QUAL, SPORTS, WHY, WORRIES, COVER, TX, DAY1 } from './texts.js?v=45b81e9-mxgeod3o';
+import { profile, refine } from './scoring.js?v=45b81e9-mxgeod3o';
+import { LIVE, LANG, LANGS, STAGE_LANG, CUR, money, fmtDate, lc } from './lang.js?v=45b81e9-mxgeod3o';
+import { PLAY, SPORT_ART, INFO1, BUILD, CAM } from './art.js?v=45b81e9-mxgeod3o';
+import { funnelLanding } from './landing.js?v=45b81e9-mxgeod3o';
 
 // Основной сайт: модули действующего теста (аналитика, состояние, оплата, тексты оплаты и юридические ссылки)
-const LV = LIVE ? await Promise.all([import('../store.js?v=d182b1b-mx34snko'), import('../analytics.js?v=d182b1b-mx34snko'), import('../payment.js?v=d182b1b-mx34snko'), import('../config.js?v=d182b1b-mx34snko'), import('../i18n/index.js?v=d182b1b-mx34snko')])
+const LV = LIVE ? await Promise.all([import('../store.js?v=45b81e9-mxgeod3o'), import('../analytics.js?v=45b81e9-mxgeod3o'), import('../payment.js?v=45b81e9-mxgeod3o'), import('../config.js?v=45b81e9-mxgeod3o'), import('../i18n/index.js?v=45b81e9-mxgeod3o')])
   .then(([store, analytics, pay, config, i18n]) => ({ store, analytics, pay, CONFIG: config.CONFIG, T: i18n.T })) : null;
 
 const app = document.getElementById('app');
@@ -186,7 +186,8 @@ function needWithdrawal() {
   if (LANG === 'de') return true;
   try { return /^Europe\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch { return false; }
 }
-const LEGAL = { en: ['terms-en.html', 'refund-en.html', 'contact-en.html', 'pricing-en.html', 'privacy-en.html'], de: ['agb-de.html', 'refund-de.html', 'impressum-de.html', 'pricing-de.html', 'privacy-de.html'] }[LANG] || [];
+const LEGAL = { en: ['terms-en.html', 'refund-en.html', 'contact-en.html', 'pricing-en.html', 'privacy-en.html'], de: ['agb-de.html', 'refund-de.html', 'impressum-de.html', 'pricing-de.html', 'privacy-de.html'] }[LANG]
+  || ['terms-en.html', 'refund-en.html', 'contact-en.html', 'pricing-en.html', 'privacy-en.html']; // украинский: условия Paddle на английском (Юрий 9.12)
 const legalLinks = () => { if (!LIVE) return ''; const C = LV.T.common; return `<nav class="legal-links"><a href="${LEGAL[3]}">${esc(C.pricing)}</a><a href="${LEGAL[0]}">${esc(C.offer)}</a><a href="${LEGAL[1]}">${esc(C.refund)}</a><a href="${LEGAL[4]}">${esc(C.privacy)}</a><a href="${LEGAL[2]}">${esc(C.contacts)}</a></nav>`; };
 // Ответы новой анкеты → поля анкеты действующего теста (по ним прежняя программа строит отчёт и тренировки после оплаты)
 function liveQuiz(a) {
@@ -326,7 +327,7 @@ function loadMods() {
   if (modsP) return modsP;
   let prev = null;
   if (!LIVE) { try { prev = localStorage.getItem('sporttest.lang'); } catch { /* нет */ } putLang(STAGE_LANG); }
-  modsP = Promise.all([import('../stage.js?v=d182b1b-mx34snko'), import('../scoring.js?v=d182b1b-mx34snko'), import('../store.js?v=d182b1b-mx34snko'), import('../pose.js?v=d182b1b-mx34snko')]);
+  modsP = Promise.all([import('../stage.js?v=45b81e9-mxgeod3o'), import('../scoring.js?v=45b81e9-mxgeod3o'), import('../store.js?v=45b81e9-mxgeod3o'), import('../pose.js?v=45b81e9-mxgeod3o')]);
   modsP.then(() => { if (!LIVE) putLang(prev); }, () => { if (!LIVE) putLang(prev); modsP = null; });
   return modsP;
 }

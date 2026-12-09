@@ -1,7 +1,7 @@
 // Первый экран новой воронки: одна разметка для программы (js/beta/app.js) и для вшитого экрана в index.html (tools/build-shell.mjs).
 // Без обращений к окну: только строка HTML.
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const NAMES = { en: 'English', de: 'Deutsch', ru: 'Русский' };
+const NAMES = { en: 'English', de: 'Deutsch', uk: 'Українська', ru: 'Русский' };
 // href — адрес смены языка: на основном сайте «?lang=de», в тестовой версии «beta/?lang=de» (у неё base href="../")
 export function funnelLanding({ TX, lang, langs, href = (l) => `?lang=${l}`, video = true }) {
   const media = video

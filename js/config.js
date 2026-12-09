@@ -1,6 +1,6 @@
-import { STUDIO } from './engine/specs-studio.js?v=d182b1b-mx34snko';
-import { GREEN } from './green-boxes.js?v=d182b1b-mx34snko';
-import { GREEN_STUDIO } from './engine/green-studio.js?v=d182b1b-mx34snko';
+import { STUDIO } from './engine/specs-studio.js?v=45b81e9-mxgeod3o';
+import { GREEN } from './green-boxes.js?v=45b81e9-mxgeod3o';
+import { GREEN_STUDIO } from './engine/green-studio.js?v=45b81e9-mxgeod3o';
 // ЕДИНЫЕ НАСТРОЙКИ. Всё, что владелец может захотеть поменять без программиста, — здесь.
 
 export const CONFIG = {
@@ -23,7 +23,7 @@ export const CONFIG = {
   // Владелец 25.11 (второй раз): основной рынок — англоязычные страны и DE/AT. Первый в списке — по умолчанию.
   // Немецкий — по языку браузера, украинский — только по ссылке ?lang=uk (Украина почти не целевая).
   languages: ['en', 'de', 'uk'],
-  linkOnlyLanguages: ['uk'],
+  linkOnlyLanguages: [], // 9.12 Юрий: украинский на главной (кнопка «Українська» и по языку телефона)
 
   // --- Пейвол ---
   // 'teaser' — общий итог и самое сильное качество открыты, остальное размыто. 'hard' — всё закрыто. Проверка: ?paywall=hard

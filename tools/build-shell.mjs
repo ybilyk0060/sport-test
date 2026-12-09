@@ -14,8 +14,8 @@ const { ART } = await import('../js/art.js');
 const { CONFIG } = await import('../js/config.js');
 const ALL = { en: (await import('../js/i18n/en.js')).default, de: (await import('../js/i18n/de.js')).default, uk: (await import('../js/i18n/uk.js')).default };
 const { funnelLanding } = await import('../js/beta/landing.js');
-const FT = { en: (await import('../js/beta/texts-en.js')).TX, de: (await import('../js/beta/texts-de.js')).TX };
-const NEW = ['en', 'de']; // языки новой воронки (как в js/beta/lang.js LANGS на основном сайте)
+const FT = { en: (await import('../js/beta/texts-en.js')).TX, de: (await import('../js/beta/texts-de.js')).TX, uk: (await import('../js/beta/texts-uk.js')).TX };
+const NEW = ['en', 'de', 'uk']; // языки новой воронки (как в js/beta/lang.js LANGS на основном сайте)
 
 const langs = (CONFIG.languages || ['en']).filter((k) => ALL[k]);
 const linkOnly = CONFIG.linkOnlyLanguages || [];
@@ -28,7 +28,7 @@ const script = `<script>(function(){try{var q=new URLSearchParams(location.searc
   `var o=null,f=null;try{o=JSON.parse(localStorage.getItem('sporttest.v1.state')||'null');f=JSON.parse(localStorage.getItem('sporttest.v2.state')||'null')}catch(e){}` +
   `var D=${data},l=q.get('lang');if(!(l&&D.t[l])){l=null;try{var s=localStorage.getItem('sporttest.lang');if(s&&D.t[s])l=s}catch(e){}}` +
   `if(!l){var n=navigator.languages||[navigator.language];for(var i=0;i<n.length&&!l;i++){var c=String(n[i]||'').slice(0,2).toLowerCase();` +
-  `if((c==='uk'||c==='ru')&&D.t.uk&&D.linkOnly.indexOf('uk')<0)l='uk';else if(c==='de'&&D.t.de)l='de';else if(c==='en'&&D.t.en)l='en'}}` +
+  `if(c==='uk'&&D.t.uk&&D.linkOnly.indexOf('uk')<0)l='uk';else if(c==='de'&&D.t.de)l='de';else if(c==='en'&&D.t.en)l='en'}}` +
   `if(!l)l=D.langs[0];var nw=D.nw.indexOf(l)>=0;` +
   `if(nw){if(o&&(o.sub||(o.results&&['calc','result','report','manage'].indexOf(o.step)>=0)))return;if(f&&f.step&&f.step!=='landing')return}` +
   `else if(o&&(o.results||(o.step&&o.step!=='landing')))return;` +
