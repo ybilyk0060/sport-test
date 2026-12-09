@@ -1,12 +1,12 @@
 // Страница ?debug=1: что определилось на этом телефоне. Владелец присылает её снимок.
 // Подписи здесь служебные (для владельца), поэтому не в файле переводов.
 
-import { detectEnv } from './env.js?v=45b81e9-mxgeod3o';
-import { camStatus, openCamera, queryPermission } from './camera.js?v=45b81e9-mxgeod3o';
-import { poseStatus, preloadPose, detectPose } from './pose.js?v=45b81e9-mxgeod3o';
-import { audioStatus } from './audio.js?v=45b81e9-mxgeod3o';
-import { CONFIG } from './config.js?v=45b81e9-mxgeod3o';
-import { state, store } from './store.js?v=45b81e9-mxgeod3o';
+import { detectEnv } from './env.js?v=2513442-mxget7az';
+import { camStatus, openCamera, queryPermission } from './camera.js?v=2513442-mxget7az';
+import { poseStatus, preloadPose, detectPose } from './pose.js?v=2513442-mxget7az';
+import { audioStatus } from './audio.js?v=2513442-mxget7az';
+import { CONFIG } from './config.js?v=2513442-mxget7az';
+import { state, store } from './store.js?v=2513442-mxget7az';
 
 export function initDebug({ paywallMode, restart, toast }) {
   if (new URLSearchParams(location.search).get('debug') !== '1') return;

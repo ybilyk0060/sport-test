@@ -1,6 +1,6 @@
 // Валюта, цены и даты по языку. en → USD, de → EUR, uk → UAH. Переопределение для проверки: ?cur=USD|EUR|UAH.
-import { LANG } from './i18n/index.js?v=45b81e9-mxgeod3o';
-import { CONFIG } from './config.js?v=45b81e9-mxgeod3o';
+import { LANG } from './i18n/index.js?v=2513442-mxget7az';
+import { CONFIG } from './config.js?v=2513442-mxget7az';
 
 const BY_LANG = { en: 'USD', de: 'EUR', uk: 'USD' }; // uk: Paddle в долларах (Юрий 9.12), гривневой цены в Paddle нет
 let q = null;

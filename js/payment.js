@@ -13,9 +13,9 @@ const PADDLE_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl', 'pt', 'sv', 'd
 //   2) подтверждение оплаты брать из серверного callback провайдера, а не из адреса возврата;
 //   3) поменять CONFIG.paymentProvider.
 
-import { CONFIG } from './config.js?v=45b81e9-mxgeod3o';
-import { track } from './store.js?v=45b81e9-mxgeod3o';
-import { adContext } from './analytics.js?v=45b81e9-mxgeod3o';
+import { CONFIG } from './config.js?v=2513442-mxget7az';
+import { track } from './store.js?v=2513442-mxget7az';
+import { adContext } from './analytics.js?v=2513442-mxget7az';
 
 const testProvider = {
   name: 'test',
